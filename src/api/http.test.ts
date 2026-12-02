@@ -68,6 +68,13 @@ describe('apiRequest timeout and cancelling', () => {
     expect(timeout).toHaveBeenCalledWith(10_000);
   });
 
+  it('gives a slow call the time it asks for', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await apiRequest('/rooms/ABC/start', { method: 'POST', timeoutMs: 60_000 });
+    expect(timeout).toHaveBeenCalledWith(60_000);
+  });
+
   it('lets a cancelled request end as a cancellation, not as a network error', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(
       (_url, options) =>

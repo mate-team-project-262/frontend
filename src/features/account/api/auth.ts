@@ -227,7 +227,11 @@ export async function getCurrentUser(signal?: AbortSignal): Promise<User | null>
 export async function uploadAvatar(file: Blob, fileName = 'avatar'): Promise<User> {
   const form = new FormData();
   form.append('file', file, fileName);
-  const data = await accountPost<UserDto>('/me/avatar', { method: 'PUT', body: form });
+  const data = await accountPost<UserDto>('/me/avatar', {
+    method: 'PUT',
+    body: form,
+    timeoutMs: 30_000, // up to 2 MB, also on a slow phone connection
+  });
   return toUser(data);
 }
 
