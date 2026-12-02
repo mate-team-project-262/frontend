@@ -5,7 +5,7 @@ import BrandButton from '../../components/BrandButton/BrandButton.tsx';
 import illustration from '../../assets/landing/account-illustration.webp';
 import { ACCOUNT_BENEFITS } from '../../data/content.ts';
 import { ROUTES } from '../../routes.ts';
-import { rememberRoomToSave } from '../../utils/pendingRoomLink.ts';
+import { rememberRoomToSave } from '../../features/account/utils/pendingRoomLink.ts';
 import './AccountBenefits.css';
 
 function StarIcon() {

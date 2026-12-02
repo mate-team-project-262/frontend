@@ -7,6 +7,22 @@
  */
 export const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
+/** A request that has no answer after this long is given up (the server "hangs"). */
+export const REQUEST_TIMEOUT_MS = 10_000;
+
+/**
+ * The timeout and, if given, the caller's own signal (TanStack Query cancels a request when the
+ * page that wanted it goes away). AbortSignal.any / .timeout are missing only in old browsers:
+ * there the request simply has no timeout, as before.
+ */
+function requestSignal(signal?: AbortSignal): AbortSignal | undefined {
+  if (typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function')
+    return signal;
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  if (!signal) return timeout;
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal;
+}
+
 /** A failed backend call: `status` 0 = the server could not be reached. */
 export interface FieldError {
   field: string;
@@ -47,6 +63,8 @@ export interface RequestOptions {
   token?: string;
   /** extra request headers, e.g. the CSRF token of the account API */
   headers?: Record<string, string>;
+  /** cancels the request (TanStack Query passes one to every query) */
+  signal?: AbortSignal;
 }
 
 /**
@@ -61,7 +79,7 @@ function toSeconds(header: string | null): number | null {
 
 export async function apiRequest<T = unknown>(
   path: string,
-  { method = 'GET', body, token, headers: extraHeaders }: RequestOptions = {},
+  { method = 'GET', body, token, headers: extraHeaders, signal }: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = { ...extraHeaders };
   // a file upload: the browser sets "multipart/form-data" with its boundary itself
@@ -75,8 +93,14 @@ export async function apiRequest<T = unknown>(
       method,
       headers,
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+      signal: requestSignal(signal),
     });
-  } catch {
+  } catch (error) {
+    // the page that wanted the answer is gone: let TanStack Query see a cancellation
+    if (signal?.aborted) throw error;
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      throw new ApiError({ status: 0, code: 'TIMEOUT', message: 'Request timed out' });
+    }
     throw new ApiError({ status: 0, code: 'NETWORK_ERROR', message: 'Network error' });
   }
 
@@ -97,10 +121,15 @@ export async function apiRequest<T = unknown>(
  * A picture from the API that needs a header (the participant token): `<img src>` cannot send
  * one, so it is fetched here and shown through an object URL. 404 and other failures -> null.
  */
-export async function apiImage(path: string, token: string): Promise<Blob | null> {
+export async function apiImage(
+  path: string,
+  token: string,
+  signal?: AbortSignal,
+): Promise<Blob | null> {
   try {
     const response = await fetch(`${BASE_URL}${path}`, {
       headers: { 'X-Participant-Token': token },
+      signal: requestSignal(signal),
     });
     return response.ok ? await response.blob() : null;
   } catch {

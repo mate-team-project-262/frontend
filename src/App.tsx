@@ -1,28 +1,47 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { toReportedPath, track } from './analytics/analytics.ts';
-import RequireAccount from './components/RequireAccount/RequireAccount.tsx';
-import CreateRoomPage from './pages/CreateRoomPage/CreateRoomPage.tsx';
-import ForgotPasswordPage from './pages/ForgotPasswordPage/ForgotPasswordPage.tsx';
-import ResetPasswordPage from './pages/ResetPasswordPage/ResetPasswordPage.tsx';
-import MyAccountPage from './pages/MyAccountPage/MyAccountPage.tsx';
-import MovieIdentityPage from './pages/MovieIdentityPage/MovieIdentityPage.tsx';
-import LandingPage from './pages/LandingPage/LandingPage.tsx';
-import HomePage from './pages/HomePage/HomePage.tsx';
-import SessionDetailsPage from './pages/SessionDetailsPage/SessionDetailsPage.tsx';
-import SessionsPage from './pages/SessionsPage/SessionsPage.tsx';
-import InvitePage from './pages/InvitePage/InvitePage.tsx';
-import JoinRoomPage from './pages/JoinRoomPage/JoinRoomPage.tsx';
-import RoomPage from './pages/RoomPage/RoomPage.tsx';
-import SignInPage from './pages/SignInPage/SignInPage.tsx';
-import SignUpPage from './pages/SignUpPage/SignUpPage.tsx';
+import CookieBanner from './components/CookieBanner/CookieBanner.tsx';
+import PageLoading from './components/PageLoading/PageLoading.tsx';
+import RequireAccount from './features/account/components/RequireAccount/RequireAccount.tsx';
+import CreateRoomPage from './features/room/pages/CreateRoomPage/CreateRoomPage.tsx';
+import LandingPage from './features/landing/pages/LandingPage/LandingPage.tsx';
+import InvitePage from './features/room/pages/InvitePage/InvitePage.tsx';
+import JoinRoomPage from './features/room/pages/JoinRoomPage/JoinRoomPage.tsx';
+import RoomPage from './features/room/pages/RoomPage/RoomPage.tsx';
 import { ROUTES } from './routes.ts';
 
-export default function App() {
-  const { pathname } = useLocation();
+/*
+ * The guest's way (landing, create / join a room, the room itself) is in the main bundle; the
+ * account pages are downloaded only when someone opens them, so a guest who came by an invite
+ * link does not load the history, the profile and the sign-in forms.
+ */
+const ForgotPasswordPage = lazy(
+  () => import('./features/account/pages/ForgotPasswordPage/ForgotPasswordPage.tsx'),
+);
+const ResetPasswordPage = lazy(
+  () => import('./features/account/pages/ResetPasswordPage/ResetPasswordPage.tsx'),
+);
+const MyAccountPage = lazy(
+  () => import('./features/account/pages/MyAccountPage/MyAccountPage.tsx'),
+);
+const MovieIdentityPage = lazy(
+  () => import('./features/history/pages/MovieIdentityPage/MovieIdentityPage.tsx'),
+);
+const HomePage = lazy(() => import('./features/history/pages/HomePage/HomePage.tsx'));
+const SessionDetailsPage = lazy(
+  () => import('./features/history/pages/SessionDetailsPage/SessionDetailsPage.tsx'),
+);
+const SessionsPage = lazy(() => import('./features/history/pages/SessionsPage/SessionsPage.tsx'));
+const SignInPage = lazy(() => import('./features/account/pages/SignInPage/SignInPage.tsx'));
+const SignUpPage = lazy(() => import('./features/account/pages/SignUpPage/SignUpPage.tsx'));
 
-  // analytics: one page view per page, with the room code cut out of the address.
-  // (Runs after the page's own effects, so the title is already the new one.)
+/**
+ * One page view per page, with the room code cut out of the address. Inside <Suspense>: its
+ * effect runs only when the page (also a lazy one) is on screen, so the title is the new one.
+ */
+function PageViewTracker() {
+  const { pathname } = useLocation();
   useEffect(() => {
     const path = toReportedPath(pathname);
     track('page_view', {
@@ -31,59 +50,66 @@ export default function App() {
       page_title: document.title,
     });
   }, [pathname]);
+  return null;
+}
 
+export default function App() {
   return (
-    <Routes>
-      <Route path={ROUTES.home} element={<LandingPage />} />
-      <Route path={ROUTES.createRoom} element={<CreateRoomPage />} />
-      <Route path={ROUTES.join} element={<JoinRoomPage />} />
-      <Route path={ROUTES.invite} element={<InvitePage />} />
-      <Route path={ROUTES.signIn} element={<SignInPage />} />
-      <Route path={ROUTES.signUp} element={<SignUpPage />} />
-      <Route path={ROUTES.forgotPassword} element={<ForgotPasswordPage />} />
-      <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
-      <Route
-        path={ROUTES.dashboard}
-        element={
-          <RequireAccount>
-            <HomePage />
-          </RequireAccount>
-        }
-      />
-      <Route
-        path={ROUTES.sessions}
-        element={
-          <RequireAccount>
-            <SessionsPage />
-          </RequireAccount>
-        }
-      />
-      <Route
-        path={ROUTES.sessionDetails}
-        element={
-          <RequireAccount>
-            <SessionDetailsPage />
-          </RequireAccount>
-        }
-      />
-      <Route
-        path={ROUTES.movieIdentity}
-        element={
-          <RequireAccount>
-            <MovieIdentityPage />
-          </RequireAccount>
-        }
-      />
-      <Route
-        path={ROUTES.account}
-        element={
-          <RequireAccount>
-            <MyAccountPage />
-          </RequireAccount>
-        }
-      />
-      <Route path={ROUTES.room} element={<RoomPage />} />
-      <Route path="*" element={<Navigate to={ROUTES.home} replace />} />
-    </Routes>
+    <Suspense fallback={<PageLoading />}>
+      <PageViewTracker />
+      <CookieBanner />
+      <Routes>
+        <Route path={ROUTES.home} element={<LandingPage />} />
+        <Route path={ROUTES.createRoom} element={<CreateRoomPage />} />
+        <Route path={ROUTES.join} element={<JoinRoomPage />} />
+        <Route path={ROUTES.invite} element={<InvitePage />} />
+        <Route path={ROUTES.signIn} element={<SignInPage />} />
+        <Route path={ROUTES.signUp} element={<SignUpPage />} />
+        <Route path={ROUTES.forgotPassword} element={<ForgotPasswordPage />} />
+        <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
+        <Route
+          path={ROUTES.dashboard}
+          element={
+            <RequireAccount>
+              <HomePage />
+            </RequireAccount>
+          }
+        />
+        <Route
+          path={ROUTES.sessions}
+          element={
+            <RequireAccount>
+              <SessionsPage />
+            </RequireAccount>
+          }
+        />
+        <Route
+          path={ROUTES.sessionDetails}
+          element={
+            <RequireAccount>
+              <SessionDetailsPage />
+            </RequireAccount>
+          }
+        />
+        <Route
+          path={ROUTES.movieIdentity}
+          element={
+            <RequireAccount>
+              <MovieIdentityPage />
+            </RequireAccount>
+          }
+        />
+        <Route
+          path={ROUTES.account}
+          element={
+            <RequireAccount>
+              <MyAccountPage />
+            </RequireAccount>
+          }
+        />
+        <Route path={ROUTES.room} element={<RoomPage />} />
+        <Route path="*" element={<Navigate to={ROUTES.home} replace />} />
+      </Routes>
+    </Suspense>
   );
 }
