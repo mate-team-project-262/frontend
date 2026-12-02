@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
-import { resetCsrfToken } from '../api/auth.ts';
+import { resetCsrfToken } from '../features/account/api/auth.ts';
 
 afterEach(() => {
   cleanup();

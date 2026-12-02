@@ -25,26 +25,36 @@ A pre-commit hook (Husky + lint-staged) formats and lints the staged files; it i
 
 ```
 src/
-  api/          backend calls only; pages import from api/roomsApi.ts
-    rooms.ts      create / join / read / leave a room, start the session
-    game.ts       deck, votes, voting progress, results
-    auth.ts       accounts: register, sign in, sign out, current user (cookie session + CSRF)
-    account.ts    the account's session history and movie identity (GET /me/...)
+  features/     one folder per feature: its pages, components, hooks and API together
+    room/         create / join a room, lobby, swipe, results
+      api/          rooms.ts (create, join, read, leave, start), game.ts (deck, votes, progress,
+                    results)
+      components/   RoomLive (RoomLiveProvider + useRoomLive: the room's live data, the one place
+                    that knows how it is kept up to date), MovieCard, WinnerCard, VotingDone ...
+      hooks/        useDeck, useRoundResults, useRoulette, useSwipeDrag, useRoomAvatar ...
+      pages/        RoomPage picks Lobby / Waiting / Swipe / Results by room status; CreateRoom,
+                    JoinRoom, Invite
+    account/      sign in / up, password reset, My account, the signed-in person
+      api/          auth.ts: accounts, avatar, password reset (cookie session + CSRF, accountPost)
+      components/   AuthLayout + LightField + SocialButtons (cream account cards), UserMenu,
+                    RequireAccount, FormModal, LogoutModal
+      hooks/        useAccount, useFinishSignIn, useLinkRoomToAccount
+    history/      the signed-in pages under /home: dashboard, sessions, movie identity
+      api/          history.ts: session history, session details, movie identity (GET /me/...)
+      components/   AccountLayout (greeting + tabs + cream panel), GenreDonut, AccountStats ...
+      hooks/        useHistory (useSessionList, useSessionDetails, useMovieIdentity)
+    landing/      the landing page (its big blocks are in sections/)
+  api/          shared plumbing of the backend calls
+    http.ts       fetch wrapper (base /api, X-Participant-Token, 10 s timeout, AbortSignal)
+    client.ts     call() + requireSession(); errors.ts: AppError, backend codes -> user messages
     types.ts      Room, MovieCard, RoundResults ... and the backend JSON shapes (*Dto)
-    client.ts     call() + requireSession(); errors.ts maps backend codes to user messages
-    http.ts       fetch wrapper (base /api, X-Participant-Token header)
     queryClient.ts  TanStack Query settings, query keys, POLL_INTERVAL_MS (3 s)
     roomSession.ts  the participant token per room (sessionStorage)
-  analytics/    Google Analytics 4 (track) and the analyst's product events to our backend (logEvent)
-  hooks/        state logic of pages: useRoom, useDeck, useRoundResults ... load
-                data with TanStack Query (useQuery / useMutation)
-  pages/        one folder per route; RoomPage picks Lobby / Waiting / Swipe / Results by room status
-  components/   reusable UI; Brand* = the W2W UI kit (buttons, fields, chips ...);
-                AuthLayout + LightField + SocialButtons = the account screens (cream card);
-                ConfirmModal = "Leave room?" / "Log out?"; FormModal = a dialog with fields
-                ("Change password", "Delete account"); UserMenu = the name pill in the header;
-                RequireAccount = wrapper for pages that need a signed-in person;
-                AccountLayout = greeting + tabs + cream panel of the signed-in pages (/home...)
+  analytics/    Google Analytics 4 (track, only after cookie consent: consent.ts) and the
+                analyst's product events to our backend (logEvent)
+  components/   shared UI: Brand* = the W2W UI kit (buttons, fields, chips ...), headers,
+                ConfirmModal, CookieBanner, PageLoading, PosterStack, StepsCarousel
+  hooks/        shared hooks: usePageMeta, useFormFields, useMediaQuery, useAnalyticsConsent ...
   sections/     big landing blocks, also reused on the results page
   utils/        pure functions (formatting, validation, links) — easy to unit-test
   config/       feature flags (FEATURES)
@@ -65,20 +75,27 @@ docs/           architecture, Docker and deployment notes, screenshots
 - Everything is TypeScript in strict mode: logic in `.ts`, components and pages in `.tsx`. No `any`;
   every component types its props (an `interface Props` or an inline type). Imports carry the real
   extension (`'./rooms.ts'`, `'./Name.tsx'`).
-- Never call `fetch` from components: add a function to `api/rooms.ts` or `api/game.ts` that maps
-  the backend fields (`*Dto` in `api/types.ts`) to the frontend shape (e.g. `displayName` -> `name`).
+- New code goes into its feature (`features/room|account|history`); only what two features share
+  lives in `components/`, `hooks/`, `api/`, `utils/`.
+- Never call `fetch` from components: add a function to the feature's `api/` (e.g.
+  `features/room/api/rooms.ts`) that maps the backend fields (`*Dto` in `api/types.ts`) to the
+  frontend shape (e.g. `displayName` -> `name`). Pass TanStack Query's `signal` to it.
 - Server data is read through TanStack Query in a hook (`useQuery` with a key from `queryKeys`);
   no `useEffect` + `fetch` + `useState` for loading data.
 - Show users `AppError.message` (already user-safe); decide by `error.code`, never by text.
 - Do not retry POST requests automatically (no idempotency keys on the backend).
 - Accounts: the session is an HttpOnly cookie, nothing is stored in the browser. Read the user with
-  `useAccount()`; every POST under `/auth` and `/me` goes through `accountPost()` (it adds the CSRF
-  token). Room pages still use the participant token; `useLinkRoomToAccount` in `RoomPage` ties it
+  `useAccount()`; every change under `/auth` and `/me` goes through `accountPost()` (it adds the
+  CSRF token, kept until the session changes and renewed after a 403). Room pages still use the participant token; `useLinkRoomToAccount` in `RoomPage` ties it
   to the account so the session is saved to the history.
-- Polling = `refetchInterval: POLL_INTERVAL_MS` on the query (see `useRoom`); TanStack Query stops
-  it when the component unmounts.
+- Room screens read the room only with `useRoomLive()` (inside `RoomLiveProvider`, mounted by
+  `RoomPage`). How the room stays up to date (polling every 3 s now, server events later) is
+  decided only in `RoomLiveProvider`.
+- Pages behind an account are loaded on demand (`lazy()` in `App.tsx`); keep the guest's way
+  (landing, rooms) in the main bundle.
 - Respect `prefers-reduced-motion` in animations.
-- Analytics: Google Analytics events only through `track()` from `analytics/analytics.ts`; the
+- Analytics: Google Analytics events only through `track()` from `analytics/analytics.ts` (it
+  runs only after the cookie banner's "Allow"); the
   analyst's product events (POST /event) only through `logEvent()` from `analytics/productEvents.ts`
   (typed list, pass `{ roomCode }` on room screens). Never send names or room codes; both run only
   on the real site, not on localhost.
