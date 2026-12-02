@@ -6,6 +6,7 @@ import { updateAccount } from '../../api/roomsApi.ts';
 import BrandHeader from '../../components/BrandHeader/BrandHeader.tsx';
 import { ArrowRightIcon } from '../../components/WinnerCard/WinnerCard.tsx';
 import { useAccount } from '../../hooks/useAccount.ts';
+import { useAnalyticsConsent } from '../../hooks/useAnalyticsConsent.ts';
 import { usePageMeta } from '../../hooks/usePageMeta.ts';
 import { ROUTES } from '../../routes.ts';
 import {
@@ -29,6 +30,31 @@ const PASSWORD_DOTS = '••••••••••••';
  * and "Delete account" (each asks in a dialog). A password change and a deletion end the
  * session on the backend, so the page then leaves: to Sign In and to the landing page.
  */
+/** The cookie banner's answer, to change it later (GDPR: consent can be taken back). */
+function AnalyticsCookiesRow() {
+  const { consent, choose } = useAnalyticsConsent();
+  const isAllowed = consent === 'granted';
+  return (
+    <div className="account-row">
+      <div className="account-row__fields">
+        <div className="account-row__static">
+          <span className="account-row__label">Analytics cookies</span>
+          <span className="account-row__value">{isAllowed ? 'Allowed' : 'Not allowed'}</span>
+        </div>
+      </div>
+      <div className="account-row__actions">
+        <button
+          type="button"
+          className="account-action"
+          onClick={() => choose(isAllowed ? 'denied' : 'granted')}
+        >
+          {isAllowed ? 'Turn off' : 'Allow'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function MyAccountPage() {
   usePageMeta();
   const navigate = useNavigate();
@@ -133,6 +159,7 @@ export default function MyAccountPage() {
               </button>
             </div>
           </div>
+          <AnalyticsCookiesRow />
         </section>
 
         <section className="my-account__danger" aria-labelledby="account-delete">

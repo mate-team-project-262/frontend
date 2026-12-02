@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { toReportedPath, track } from './analytics/analytics.ts';
+import CookieBanner from './components/CookieBanner/CookieBanner.tsx';
 import PageLoading from './components/PageLoading/PageLoading.tsx';
 import RequireAccount from './components/RequireAccount/RequireAccount.tsx';
 import CreateRoomPage from './pages/CreateRoomPage/CreateRoomPage.tsx';
@@ -46,6 +47,7 @@ export default function App() {
   return (
     <Suspense fallback={<PageLoading />}>
       <PageViewTracker />
+      <CookieBanner />
       <Routes>
         <Route path={ROUTES.home} element={<LandingPage />} />
         <Route path={ROUTES.createRoom} element={<CreateRoomPage />} />
