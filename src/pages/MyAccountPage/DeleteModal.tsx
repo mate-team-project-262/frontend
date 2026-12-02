@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RoomApiError, deleteAccount } from '../../api/roomsApi.ts';
+import { AppError, deleteAccount } from '../../api/roomsApi.ts';
 import BrandField from '../../components/BrandField/BrandField.tsx';
 import FormModal from '../../components/FormModal/FormModal.tsx';
 import { PASSWORD_MAX_LENGTH } from '../../utils/validation.ts';
@@ -31,8 +31,8 @@ export default function DeleteModal({ onCancel, onDeleted }: Props) {
       await deleteAccount(password);
       onDeleted();
     } catch (error) {
-      const message = error instanceof RoomApiError ? error.message : FAILED;
-      const isPassword = error instanceof RoomApiError && error.field === 'password';
+      const message = error instanceof AppError ? error.message : FAILED;
+      const isPassword = error instanceof AppError && error.field === 'password';
       setErrors(isPassword ? { password: message } : { form: message });
       setIsBusy(false);
     }

@@ -11,7 +11,7 @@
  * Room pages keep using the participant token (roomSession.ts); the two do not replace each other.
  */
 import { call } from './client.ts';
-import { RoomApiError } from './errors.ts';
+import { AppError } from './errors.ts';
 import { BASE_URL, type RequestOptions } from './http.ts';
 import type { User, UserDto } from './types.ts';
 
@@ -65,7 +65,7 @@ export async function accountPost<T>(path: string, options: RequestOptions = {})
   try {
     return await send();
   } catch (error) {
-    if (!(error instanceof RoomApiError) || error.code !== 'ACCESS_DENIED') throw error;
+    if (!(error instanceof AppError) || error.code !== 'ACCESS_DENIED') throw error;
     resetCsrfToken();
     return send();
   }
@@ -84,7 +84,7 @@ async function changingSession<T>(request: Promise<T>): Promise<T> {
  * Creates an account and signs the person in.
  * POST /auth/register
  *
- * @throws {RoomApiError} EMAIL_TAKEN (field 'email'), USERNAME_TAKEN (field 'name'), VALIDATION_ERROR
+ * @throws {AppError} EMAIL_TAKEN (field 'email'), USERNAME_TAKEN (field 'name'), VALIDATION_ERROR
  */
 export async function register(input: {
   email: string;
@@ -103,7 +103,7 @@ export async function register(input: {
  * Signs in by the account name and password.
  * POST /auth/login
  *
- * @throws {RoomApiError} INVALID_CREDENTIALS (the same answer for a wrong name and a wrong password)
+ * @throws {AppError} INVALID_CREDENTIALS (the same answer for a wrong name and a wrong password)
  */
 export async function signIn(input: { name: string; password: string }): Promise<User> {
   const data = await changingSession(
@@ -127,7 +127,7 @@ export async function signOut(): Promise<void> {
  * the name alone does not. The new name is used for signing in from now on.
  * PATCH /me
  *
- * @throws {RoomApiError} USERNAME_TAKEN (field 'name'), EMAIL_TAKEN (field 'email'),
+ * @throws {AppError} USERNAME_TAKEN (field 'name'), EMAIL_TAKEN (field 'email'),
  *   INVALID_CURRENT_PASSWORD (field 'password'), VALIDATION_ERROR
  */
 export async function updateAccount(changes: {
@@ -150,7 +150,7 @@ export async function updateAccount(changes: {
  * Changes the password. The backend then ends this session: the person signs in again.
  * PUT /me/password (204)
  *
- * @throws {RoomApiError} INVALID_CURRENT_PASSWORD, PASSWORD_NOT_CHANGED, VALIDATION_ERROR
+ * @throws {AppError} INVALID_CURRENT_PASSWORD, PASSWORD_NOT_CHANGED, VALIDATION_ERROR
  */
 export async function changePassword(input: {
   currentPassword: string;
@@ -164,7 +164,7 @@ export async function changePassword(input: {
  * the other players, without the name of this account.
  * DELETE /me (204)
  *
- * @throws {RoomApiError} INVALID_CURRENT_PASSWORD
+ * @throws {AppError} INVALID_CURRENT_PASSWORD
  */
 export async function deleteAccount(currentPassword: string): Promise<void> {
   await changingSession(accountPost<null>('/me', { method: 'DELETE', body: { currentPassword } }));
@@ -175,7 +175,7 @@ export async function deleteAccount(currentPassword: string): Promise<void> {
  * nobody can find out who has an account. Once a minute per email at most.
  * POST /auth/forgot-password (202)
  *
- * @throws {RoomApiError} TOO_MANY_REQUESTS (with `retryAfter` seconds), VALIDATION_ERROR
+ * @throws {AppError} TOO_MANY_REQUESTS (with `retryAfter` seconds), VALIDATION_ERROR
  */
 export async function requestPasswordReset(email: string): Promise<void> {
   await accountPost<unknown>('/auth/forgot-password', { body: { email } });
@@ -186,7 +186,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
  * email cancels it). Checking does not use it up.
  * GET /auth/reset-password/check?token= (204)
  *
- * @throws {RoomApiError} RESET_TOKEN_INVALID
+ * @throws {AppError} RESET_TOKEN_INVALID
  */
 export async function checkResetToken(token: string, signal?: AbortSignal): Promise<void> {
   await call<null>(`/auth/reset-password/check?token=${encodeURIComponent(token)}`, { signal });
@@ -197,7 +197,7 @@ export async function checkResetToken(token: string, signal?: AbortSignal): Prom
  * person signs in as usual afterwards.
  * POST /auth/reset-password (204)
  *
- * @throws {RoomApiError} RESET_TOKEN_INVALID, PASSWORD_NOT_CHANGED, VALIDATION_ERROR
+ * @throws {AppError} RESET_TOKEN_INVALID, PASSWORD_NOT_CHANGED, VALIDATION_ERROR
  */
 export async function resetPassword(input: { token: string; newPassword: string }): Promise<void> {
   await changingSession(accountPost<null>('/auth/reset-password', { body: input }));
@@ -207,13 +207,13 @@ export async function resetPassword(input: { token: string; newPassword: string 
  * The signed-in account, or null for a guest (the backend answers 401).
  * GET /me
  *
- * @throws {RoomApiError} only for network / server problems
+ * @throws {AppError} only for network / server problems
  */
 export async function getCurrentUser(signal?: AbortSignal): Promise<User | null> {
   try {
     return toUser(await call<UserDto>('/me', { signal }));
   } catch (error) {
-    if (error instanceof RoomApiError && error.code === 'AUTHENTICATION_REQUIRED') return null;
+    if (error instanceof AppError && error.code === 'AUTHENTICATION_REQUIRED') return null;
     throw error;
   }
 }
@@ -222,7 +222,7 @@ export async function getCurrentUser(signal?: AbortSignal): Promise<User | null>
  * Sets the profile photo (JPG, PNG or WebP up to 2 MB; the page shrinks it first).
  * PUT /me/avatar (multipart/form-data, field "file") -> the account with the new avatarUrl
  *
- * @throws {RoomApiError} VALIDATION_ERROR or FILE_TOO_LARGE (field 'file')
+ * @throws {AppError} VALIDATION_ERROR or FILE_TOO_LARGE (field 'file')
  */
 export async function uploadAvatar(file: Blob, fileName = 'avatar'): Promise<User> {
   const form = new FormData();

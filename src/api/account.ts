@@ -52,7 +52,7 @@ export const toSessionSummary = (session: SessionSummaryDto): SessionSummary => 
  *
  * @param page zero-based
  * @param size 1-50
- * @throws {RoomApiError} AUTHENTICATION_REQUIRED for a guest
+ * @throws {AppError} AUTHENTICATION_REQUIRED for a guest
  */
 export async function getSessionHistory(
   page = 0,
@@ -73,7 +73,7 @@ export async function getSessionHistory(
  * One finished session: who played and how the group reacted to every movie.
  * GET /me/history/{sessionId}
  *
- * @throws {RoomApiError} HISTORY_NOT_FOUND when the account did not play in this session
+ * @throws {AppError} HISTORY_NOT_FOUND when the account did not play in this session
  */
 export async function getSessionDetails(
   sessionId: number,
@@ -115,7 +115,7 @@ const toGenreShare = (genre: {
  * Taste statistics built from the movies the person liked and skipped.
  * GET /me/movie-identity
  *
- * @throws {RoomApiError} AUTHENTICATION_REQUIRED for a guest
+ * @throws {AppError} AUTHENTICATION_REQUIRED for a guest
  */
 export async function getMovieIdentity(signal?: AbortSignal): Promise<MovieIdentity> {
   const data = await call<MovieIdentityDto>('/me/movie-identity', { signal });
@@ -157,7 +157,7 @@ export async function getMovieIdentity(signal?: AbortSignal): Promise<MovieIdent
  * PARTICIPANT_ALREADY_LINKED (the place belongs to another account, or the account already has
  * a place in this room) is not an error for the page: there is nothing left to do.
  *
- * @throws {RoomApiError} AUTHENTICATION_REQUIRED, INVALID_TOKEN, a network error...
+ * @throws {AppError} AUTHENTICATION_REQUIRED, INVALID_TOKEN, a network error...
  */
 export async function linkRoomToAccount(code: string): Promise<void> {
   const session = getRoomSession(code);

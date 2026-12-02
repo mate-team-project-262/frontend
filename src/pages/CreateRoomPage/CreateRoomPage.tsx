@@ -2,7 +2,7 @@ import { type ChangeEvent, type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { track } from '../../analytics/analytics.ts';
 import { logEvent } from '../../analytics/productEvents.ts';
-import { type ContentType, RoomApiError, createRoom } from '../../api/roomsApi.ts';
+import { type ContentType, AppError, createRoom } from '../../api/roomsApi.ts';
 import BrandButton from '../../components/BrandButton/BrandButton.tsx';
 import BrandChip from '../../components/BrandChip/BrandChip.tsx';
 import BrandField from '../../components/BrandField/BrandField.tsx';
@@ -156,9 +156,9 @@ export default function CreateRoomPage() {
       navigate(roomPath(room.code));
     } catch (error) {
       const message =
-        error instanceof RoomApiError ? error.message : 'Something went wrong. Please try again.';
+        error instanceof AppError ? error.message : 'Something went wrong. Please try again.';
       // a signed-in person has no name field to show the error under
-      if (error instanceof RoomApiError && error.field === 'name' && !user) {
+      if (error instanceof AppError && error.field === 'name' && !user) {
         setServerNameError(message);
       } else setFormError(message);
     } finally {

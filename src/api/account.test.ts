@@ -5,7 +5,7 @@ import {
   getSessionHistory,
   linkRoomToAccount,
 } from './account.ts';
-import { RoomApiError } from './errors.ts';
+import { AppError } from './errors.ts';
 
 const title = { id: 5, title: 'Dune', year: 2024, posterUrl: 'https://img/x.jpg' };
 const summary = {
@@ -101,7 +101,7 @@ describe('account data API', () => {
     });
 
     await expect(getSessionDetails(9)).rejects.toMatchObject({ code: 'HISTORY_NOT_FOUND' });
-    await expect(getSessionDetails(9)).rejects.toBeInstanceOf(RoomApiError);
+    await expect(getSessionDetails(9)).rejects.toBeInstanceOf(AppError);
   });
 
   it('reads the movie identity: decades oldest first, missing parts as empty', async () => {

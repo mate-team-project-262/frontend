@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { track } from '../../analytics/analytics.ts';
-import { RoomApiError, joinRoom } from '../../api/roomsApi.ts';
+import { AppError, joinRoom } from '../../api/roomsApi.ts';
 import { useAccount } from '../../hooks/useAccount.ts';
 import { cx } from '../../utils/classNames.ts';
 import { extractRoomCode } from '../../utils/roomLinks.ts';
@@ -62,9 +62,9 @@ export default function JoinRoom({ title, code, onJoined }: Props) {
       track('room_joined', {});
       onJoined({ code: joined.code, name: name.trim() });
     } catch (error) {
-      const message = error instanceof RoomApiError ? error.message : JOIN_FAILED_MESSAGE;
+      const message = error instanceof AppError ? error.message : JOIN_FAILED_MESSAGE;
       // Room problems belong under the room link (or under the name when there is no link field).
-      const isRoomError = error instanceof RoomApiError && error.field === 'room';
+      const isRoomError = error instanceof AppError && error.field === 'room';
       const field = isRoomError && !code ? 'link' : 'name';
       setServerErrors({ [field]: message });
     } finally {

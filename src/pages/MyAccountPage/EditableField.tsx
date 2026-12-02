@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { RoomApiError } from '../../api/roomsApi.ts';
+import { AppError } from '../../api/roomsApi.ts';
 import BrandField from '../../components/BrandField/BrandField.tsx';
 import { PASSWORD_MAX_LENGTH } from '../../utils/validation.ts';
 
@@ -31,7 +31,7 @@ interface Props {
   validate: (value: string) => string;
   /** a changed value is saved only with the current password (the email) */
   needsPassword?: boolean;
-  /** saves the new value; throws RoomApiError on a problem */
+  /** saves the new value; throws AppError on a problem */
   onSave: (value: string, currentPassword: string) => Promise<void>;
 }
 
@@ -88,8 +88,8 @@ export default function EditableField({
       close();
       setIsSaved(true);
     } catch (error) {
-      const message = error instanceof RoomApiError ? error.message : FAILED;
-      const field = error instanceof RoomApiError ? error.field : null;
+      const message = error instanceof AppError ? error.message : FAILED;
+      const field = error instanceof AppError ? error.field : null;
       if (field === 'password') setErrors({ password: message });
       else if (field === 'name' || field === 'email') setErrors({ value: message });
       else setErrors({ form: message });

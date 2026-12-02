@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { track } from '../../analytics/analytics.ts';
 import { logEvent } from '../../analytics/productEvents.ts';
-import { type Room, RoomApiError, leaveRoom, startSession } from '../../api/roomsApi.ts';
+import { type Room, AppError, leaveRoom, startSession } from '../../api/roomsApi.ts';
 import BrandButton from '../../components/BrandButton/BrandButton.tsx';
 import BrandField from '../../components/BrandField/BrandField.tsx';
 import BrandHeader from '../../components/BrandHeader/BrandHeader.tsx';
@@ -75,7 +75,7 @@ export default function RoomLobbyPage({ code, room, onStarted }: Props) {
       await onStarted();
     } catch (error) {
       setStartError(
-        error instanceof RoomApiError
+        error instanceof AppError
           ? error.message
           : 'Could not start the session. Please try again.',
       );

@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { RoomApiError, requestPasswordReset } from '../../api/roomsApi.ts';
+import { AppError, requestPasswordReset } from '../../api/roomsApi.ts';
 import AuthLayout from '../../components/AuthLayout/AuthLayout.tsx';
 import { AuthBadge, BackToSignIn, MailIcon } from '../../components/AuthLayout/AuthParts.tsx';
 import BrandButton from '../../components/BrandButton/BrandButton.tsx';
@@ -38,12 +38,12 @@ export default function ForgotPasswordPage() {
       setSentTo(email);
       cooldown.start(RESEND_AFTER_SECONDS);
     } catch (problem) {
-      if (problem instanceof RoomApiError && problem.code === 'TOO_MANY_REQUESTS') {
+      if (problem instanceof AppError && problem.code === 'TOO_MANY_REQUESTS') {
         // an email was sent a moment ago: the link from it works, just wait for the next one
         setSentTo(email);
         cooldown.start(problem.retryAfter ?? RESEND_AFTER_SECONDS);
       } else {
-        setError(problem instanceof RoomApiError ? problem.message : FAILED);
+        setError(problem instanceof AppError ? problem.message : FAILED);
       }
     } finally {
       setIsSending(false);

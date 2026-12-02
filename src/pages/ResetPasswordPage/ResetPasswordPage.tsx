@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { RoomApiError, checkResetToken, errorCode, resetPassword } from '../../api/roomsApi.ts';
+import { AppError, checkResetToken, errorCode, resetPassword } from '../../api/roomsApi.ts';
 import AuthLayout from '../../components/AuthLayout/AuthLayout.tsx';
 import {
   AuthBadge,
@@ -156,8 +156,8 @@ export default function ResetPasswordPage() {
       setUser(null); // every session of the account has ended, this one too
       setResult('updated');
     } catch (problem) {
-      const code = problem instanceof RoomApiError ? problem.code : null;
-      const message = problem instanceof RoomApiError ? problem.message : FAILED;
+      const code = problem instanceof AppError ? problem.code : null;
+      const message = problem instanceof AppError ? problem.message : FAILED;
       if (code === 'RESET_TOKEN_INVALID') setResult('expired');
       else if (code === 'PASSWORD_NOT_CHANGED' || code === 'VALIDATION_ERROR') {
         setServerError({ password: message });

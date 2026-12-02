@@ -104,7 +104,7 @@ Choices worth knowing:
 ## Code layout
 
 - `api/` — the only place that knows backend field names; returns frontend shapes (`Room`, `MovieCard`,
-  `RoundResults`) and `RoomApiError` with user-safe messages.
+  `RoundResults`) and `AppError` with user-safe messages.
 - `hooks/` — page logic: `useRoom`, `useDeck` (voting), `useSwipeDrag`, `useGameProgress`,
   `useRoundResults`, `useRoulette` (fair random pick among tied winners), `useHostChange`.
 - `pages/` and `components/` — rendering; `Brand*` components implement the UI kit.

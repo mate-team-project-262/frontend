@@ -23,7 +23,7 @@ import type {
  * Who has finished voting (the "You're done!" screen). Available once the session has started.
  * GET /rooms/{code}/progress
  *
- * @throws {RoomApiError}
+ * @throws {AppError}
  */
 export async function getProgress(code: string, signal?: AbortSignal): Promise<GameProgress> {
   const session = requireSession(code);
@@ -77,7 +77,7 @@ function toMovieCard(card: CardDto): MovieCard {
  * The room's 20 movies with this person's votes (available once the session has started).
  * GET /rooms/{code}/deck
  *
- * @throws {RoomApiError} ROOM_NOT_VOTING (not started yet), INVALID_TOKEN ...
+ * @throws {AppError} ROOM_NOT_VOTING (not started yet), INVALID_TOKEN ...
  */
 export async function getDeck(code: string, signal?: AbortSignal): Promise<Deck> {
   const session = requireSession(code);
@@ -97,7 +97,7 @@ export async function getDeck(code: string, signal?: AbortSignal): Promise<Deck>
  * person votes; `winner` = tied for the most likes, and only when at least one like was cast.
  * GET /rooms/{code}/results
  *
- * @throws {RoomApiError} RESULT_NOT_READY while someone is still voting
+ * @throws {AppError} RESULT_NOT_READY while someone is still voting
  */
 export async function getResults(code: string, signal?: AbortSignal): Promise<RoundResults> {
   const session = requireSession(code);
@@ -118,7 +118,7 @@ export async function getResults(code: string, signal?: AbortSignal): Promise<Ro
  * for the same movie is rejected with ALREADY_VOTED.
  * POST /rooms/{code}/votes
  *
- * @throws {RoomApiError}
+ * @throws {AppError}
  */
 export async function voteForMovie(
   code: string,

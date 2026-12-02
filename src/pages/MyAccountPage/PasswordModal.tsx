@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RoomApiError, changePassword } from '../../api/roomsApi.ts';
+import { AppError, changePassword } from '../../api/roomsApi.ts';
 import BrandField from '../../components/BrandField/BrandField.tsx';
 import FormModal from '../../components/FormModal/FormModal.tsx';
 import { PASSWORD_MAX_LENGTH, validateNewPassword } from '../../utils/validation.ts';
@@ -34,8 +34,8 @@ export default function PasswordModal({ onCancel, onChanged }: Props) {
       await changePassword({ currentPassword: values.current, newPassword: values.next });
       onChanged();
     } catch (error) {
-      const message = error instanceof RoomApiError ? error.message : FAILED;
-      const code = error instanceof RoomApiError ? error.code : null;
+      const message = error instanceof AppError ? error.message : FAILED;
+      const code = error instanceof AppError ? error.code : null;
       if (code === 'INVALID_CURRENT_PASSWORD') setErrors({ current: message });
       else if (code === 'PASSWORD_NOT_CHANGED' || code === 'VALIDATION_ERROR') {
         setErrors({ next: message });

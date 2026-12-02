@@ -69,7 +69,7 @@ docs/           architecture, Docker and deployment notes, screenshots
   the backend fields (`*Dto` in `api/types.ts`) to the frontend shape (e.g. `displayName` -> `name`).
 - Server data is read through TanStack Query in a hook (`useQuery` with a key from `queryKeys`);
   no `useEffect` + `fetch` + `useState` for loading data.
-- Show users `RoomApiError.message` (already user-safe); decide by `error.code`, never by text.
+- Show users `AppError.message` (already user-safe); decide by `error.code`, never by text.
 - Do not retry POST requests automatically (no idempotency keys on the backend).
 - Accounts: the session is an HttpOnly cookie, nothing is stored in the browser. Read the user with
   `useAccount()`; every POST under `/auth` and `/me` goes through `accountPost()` (it adds the CSRF

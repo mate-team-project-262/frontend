@@ -6,7 +6,7 @@
 import { FEATURES } from '../config/features.ts';
 import { getDurationRanges } from '../utils/duration.ts';
 import { SESSION_EXPIRED_MESSAGE, call, encode, isSessionError, requireSession } from './client.ts';
-import { RoomApiError } from './errors.ts';
+import { AppError } from './errors.ts';
 import { apiImage } from './http.ts';
 import {
   type RoomSession,
@@ -49,7 +49,7 @@ function toRoom(data: RoomDto, session: RoomSession): Room {
  * Creates a room; the caller becomes its host and gets a token (kept in sessionStorage).
  * POST /rooms
  *
- * @throws {RoomApiError}
+ * @throws {AppError}
  */
 export async function createRoom(payload: CreateRoomPayload): Promise<{ code: string }> {
   const ranges = getDurationRanges(payload.durationsMin);
@@ -80,7 +80,7 @@ export async function createRoom(payload: CreateRoomPayload): Promise<{ code: st
  *
  * @param guest  name: 3-20 characters, unique in the room
  * @returns `code` is the room's own spelling of the code
- * @throws {RoomApiError} NAME_TAKEN, ROOM_FULL, ROOM_NOT_JOINABLE, ROOM_NOT_FOUND...
+ * @throws {AppError} NAME_TAKEN, ROOM_FULL, ROOM_NOT_JOINABLE, ROOM_NOT_FOUND...
  */
 export async function joinRoom(
   code: string,
@@ -100,17 +100,17 @@ export async function joinRoom(
  * GET /rooms/{code}
  * When the token is missing, expired or belongs to another room the saved pass is dropped.
  *
- * @throws {RoomApiError} code NO_SESSION, INVALID_TOKEN, WRONG_ROOM, ROOM_NOT_FOUND or a network error
+ * @throws {AppError} code NO_SESSION, INVALID_TOKEN, WRONG_ROOM, ROOM_NOT_FOUND or a network error
  */
 export async function getRoom(code: string, signal?: AbortSignal): Promise<Room> {
   const session = getRoomSession(code);
-  if (!session) throw new RoomApiError('You are not in this room yet.', { code: 'NO_SESSION' });
+  if (!session) throw new AppError('You are not in this room yet.', { code: 'NO_SESSION' });
 
   try {
     const data = await call<RoomDto>(`/rooms/${encode(code)}`, { token: session.token, signal });
     const room = toRoom(data, session);
     if (!room.participants.some((person) => person.isMe)) {
-      throw new RoomApiError(SESSION_EXPIRED_MESSAGE, { code: 'INVALID_TOKEN' });
+      throw new AppError(SESSION_EXPIRED_MESSAGE, { code: 'INVALID_TOKEN' });
     }
     return room;
   } catch (error) {
@@ -125,7 +125,7 @@ export async function getRoom(code: string, signal?: AbortSignal): Promise<Room>
  * deletes the room. The saved pass is forgotten afterwards.
  * POST /rooms/{code}/leave  (204)
  *
- * @throws {RoomApiError} only for network / server problems (the person is still in the room)
+ * @throws {AppError} only for network / server problems (the person is still in the room)
  */
 export async function leaveRoom(code: string): Promise<{ ok: true }> {
   const session = getRoomSession(code);
@@ -146,7 +146,7 @@ export async function leaveRoom(code: string): Promise<{ ok: true }> {
  * the 20 movies (this can take several seconds) and moves the room to VOTING.
  * POST /rooms/{code}/start
  *
- * @throws {RoomApiError} NOT_ENOUGH_PARTICIPANTS, NOT_ENOUGH_TITLES, TMDB_UNAVAILABLE ...
+ * @throws {AppError} NOT_ENOUGH_PARTICIPANTS, NOT_ENOUGH_TITLES, TMDB_UNAVAILABLE ...
  */
 export async function startSession(code: string): Promise<{ status: RoomStatus }> {
   const session = requireSession(code);

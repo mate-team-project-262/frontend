@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { RoomApiError } from '../../api/errors.ts';
+import { AppError } from '../../api/errors.ts';
 import { createQueryClient } from '../../api/queryClient.ts';
 import * as roomsApi from '../../api/roomsApi.ts';
 import type { Room } from '../../api/roomsApi.ts';
@@ -53,7 +53,7 @@ describe('useRoomLive', () => {
     ['ROOM_NOT_FOUND', 'not-found'],
     ['NETWORK_ERROR', 'error'],
   ])('%s -> %s', async (code, status) => {
-    getRoom.mockRejectedValue(new RoomApiError('x', { code }));
+    getRoom.mockRejectedValue(new AppError('x', { code }));
     const { result } = renderLive();
     await waitFor(() => expect(result.current.status).toBe(status));
   });
@@ -74,7 +74,7 @@ describe('useRoomLive', () => {
     vi.useFakeTimers();
     getRoom
       .mockResolvedValueOnce(room)
-      .mockRejectedValue(new RoomApiError('x', { code: 'NETWORK_ERROR' }));
+      .mockRejectedValue(new AppError('x', { code: 'NETWORK_ERROR' }));
     const { result } = renderLive();
     await act(() => vi.advanceTimersByTimeAsync(0));
     await act(() => vi.advanceTimersByTimeAsync(3500));
@@ -84,7 +84,7 @@ describe('useRoomLive', () => {
 
   it('stops asking when the pass is no longer valid', async () => {
     vi.useFakeTimers();
-    getRoom.mockRejectedValue(new RoomApiError('x', { code: 'INVALID_TOKEN' }));
+    getRoom.mockRejectedValue(new AppError('x', { code: 'INVALID_TOKEN' }));
     const { result } = renderLive();
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(result.current.status).toBe('unauthorized');

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { logEvent } from '../../analytics/productEvents.ts';
 import {
   AVATAR_FILE_RULES,
-  RoomApiError,
+  AppError,
   type User,
   removeAvatar,
   uploadAvatar,
@@ -53,7 +53,7 @@ export default function ProfileAvatar({ user }: { user: User }) {
     try {
       await action();
     } catch (caught) {
-      setError(caught instanceof RoomApiError ? caught.message : FAILED);
+      setError(caught instanceof AppError ? caught.message : FAILED);
     } finally {
       setIsBusy(false);
     }

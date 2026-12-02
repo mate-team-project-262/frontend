@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { logEvent } from '../../analytics/productEvents.ts';
-import { RoomApiError, type User, signOut } from '../../api/roomsApi.ts';
+import { AppError, type User, signOut } from '../../api/roomsApi.ts';
 import { useAccount } from '../../hooks/useAccount.ts';
 import { ROUTES } from '../../routes.ts';
 import { cx } from '../../utils/classNames.ts';
@@ -88,7 +88,7 @@ export default function UserMenu({ user }: { user: User }) {
     } catch (error) {
       setLogout({
         isBusy: false,
-        error: error instanceof RoomApiError ? error.message : LOGOUT_FAILED,
+        error: error instanceof AppError ? error.message : LOGOUT_FAILED,
       });
     }
   };

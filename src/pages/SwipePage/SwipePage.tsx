@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { markSwipeStarted, track } from '../../analytics/analytics.ts';
 import { logEvent } from '../../analytics/productEvents.ts';
-import { type Room, RoomApiError, leaveRoom } from '../../api/roomsApi.ts';
+import { type Room, AppError, leaveRoom } from '../../api/roomsApi.ts';
 import BrandButton from '../../components/BrandButton/BrandButton.tsx';
 import BrandHeader from '../../components/BrandHeader/BrandHeader.tsx';
 import BrandProgress from '../../components/BrandProgress/BrandProgress.tsx';
@@ -152,9 +152,7 @@ export default function SwipePage({ code, room }: { code: string; room: Room }) 
       setLeaveState({
         isLeaving: false,
         error:
-          error instanceof RoomApiError
-            ? error.message
-            : 'Could not leave the room. Please try again.',
+          error instanceof AppError ? error.message : 'Could not leave the room. Please try again.',
       });
     }
   };

@@ -4,11 +4,12 @@ import { ApiError } from './http.ts';
 export type ErrorField = 'name' | 'room' | 'email' | 'password' | 'file' | null;
 
 /**
- * An error whose message is safe to show to the user.
- * `field` says where to show it: 'name' (the name field), 'room' (the room link/code) or null.
+ * An error of any backend call (rooms, game, account, history) whose message is safe to show to
+ * the user. `field` says where to show it: a form field, the room link/code, or null.
+ * (Was RoomApiError: the name came from the time there were only rooms.)
  */
-export class RoomApiError extends Error {
-  /** backend error code (NAME_TAKEN ...) or one of ours: NO_SESSION, NETWORK_ERROR, UNAVAILABLE, UNKNOWN */
+export class AppError extends Error {
+  /** backend error code (NAME_TAKEN ...) or one of ours: NO_SESSION, NETWORK_ERROR, TIMEOUT, UNAVAILABLE, UNKNOWN */
   code: string | null;
   field: ErrorField;
   /** TOO_MANY_REQUESTS: how many seconds to wait (the Retry-After header), else null */
@@ -23,7 +24,7 @@ export class RoomApiError extends Error {
     }: { code?: string | null; field?: ErrorField; retryAfter?: number | null } = {},
   ) {
     super(message);
-    this.name = 'RoomApiError';
+    this.name = 'AppError';
     this.code = code;
     this.field = field;
     this.retryAfter = retryAfter;
@@ -69,13 +70,13 @@ const KNOWN_ERRORS: Record<string, [ErrorField, string]> = {
   WRONG_ROOM: [null, SESSION_EXPIRED],
 };
 
-/** Turns a backend error into a RoomApiError (handled by status and `code`, never by message). */
-export function toRoomApiError(error: unknown): unknown {
+/** Turns a backend error into an AppError (handled by status and `code`, never by message). */
+export function toAppError(error: unknown): unknown {
   if (!(error instanceof ApiError)) return error;
 
   const known = error.code ? KNOWN_ERRORS[error.code] : undefined;
   if (known) {
-    return new RoomApiError(known[1], {
+    return new AppError(known[1], {
       code: error.code,
       field: known[0],
       retryAfter: error.retryAfter,
@@ -84,24 +85,24 @@ export function toRoomApiError(error: unknown): unknown {
 
   // a file over the gateway's limit is stopped by nginx with its own 413 page
   if (error.status === 413) {
-    return new RoomApiError(AVATAR_FILE_RULES, { code: 'FILE_TOO_LARGE', field: 'file' });
+    return new AppError(AVATAR_FILE_RULES, { code: 'FILE_TOO_LARGE', field: 'file' });
   }
   if (error.code === 'VALIDATION_ERROR') {
     const has = (name: string) => error.fieldErrors.some(({ field }) => field.endsWith(name));
     if (has('file')) {
-      return new RoomApiError(AVATAR_FILE_RULES, { code: error.code, field: 'file' });
+      return new AppError(AVATAR_FILE_RULES, { code: error.code, field: 'file' });
     }
     if (has('email')) {
-      return new RoomApiError('Enter a valid email address', { code: error.code, field: 'email' });
+      return new AppError('Enter a valid email address', { code: error.code, field: 'email' });
     }
     if (has('password')) {
-      return new RoomApiError('Use 8+ characters, including a letter and a number', {
+      return new AppError('Use 8+ characters, including a letter and a number', {
         code: error.code,
         field: 'password',
       });
     }
     const isNameError = has('displayName');
-    return new RoomApiError(
+    return new AppError(
       isNameError
         ? 'Please enter a name of 3-20 characters.'
         : 'Please check the form and try again.',
@@ -109,27 +110,27 @@ export function toRoomApiError(error: unknown): unknown {
     );
   }
   if (error.code === 'TIMEOUT') {
-    return new RoomApiError('The server is taking too long to answer. Please try again.', {
+    return new AppError('The server is taking too long to answer. Please try again.', {
       code: 'TIMEOUT',
     });
   }
   if (error.status === 0) {
-    return new RoomApiError('Could not reach the server. Check your connection and try again.', {
+    return new AppError('Could not reach the server. Check your connection and try again.', {
       code: 'NETWORK_ERROR',
     });
   }
   if ([502, 503, 504].includes(error.status)) {
-    return new RoomApiError('The server is busy right now. Please try again in a moment.', {
+    return new AppError('The server is busy right now. Please try again in a moment.', {
       code: 'UNAVAILABLE',
     });
   }
-  return new RoomApiError('Something went wrong. Please try again.', { code: 'UNKNOWN' });
+  return new AppError('Something went wrong. Please try again.', { code: 'UNKNOWN' });
 }
 
-/** The backend / our own error code of any thrown value (null when it is not a RoomApiError). */
+/** The backend / our own error code of any thrown value (null when it is not an AppError). */
 export const errorCode = (error: unknown): string | null =>
-  error instanceof RoomApiError ? error.code : null;
+  error instanceof AppError ? error.code : null;
 
-/** A text that is safe to show: the RoomApiError message, otherwise `fallback`. */
+/** A text that is safe to show: the AppError message, otherwise `fallback`. */
 export const errorMessage = (error: unknown, fallback: string): string =>
-  error instanceof RoomApiError ? error.message : fallback;
+  error instanceof AppError ? error.message : fallback;

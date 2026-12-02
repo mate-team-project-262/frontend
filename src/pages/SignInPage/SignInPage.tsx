@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { track } from '../../analytics/analytics.ts';
 import { logEvent } from '../../analytics/productEvents.ts';
-import { RoomApiError, signIn } from '../../api/roomsApi.ts';
+import { AppError, signIn } from '../../api/roomsApi.ts';
 import AuthLayout from '../../components/AuthLayout/AuthLayout.tsx';
 import BrandButton from '../../components/BrandButton/BrandButton.tsx';
 import LightField from '../../components/LightField/LightField.tsx';
@@ -61,7 +61,7 @@ export default function SignInPage() {
       // from "Save and build my profile": the game is tied to the account before the dashboard
       await finishSignIn();
     } catch (error) {
-      setFormError(error instanceof RoomApiError ? error.message : FAILED);
+      setFormError(error instanceof AppError ? error.message : FAILED);
       setIsSubmitting(false);
     }
   };
