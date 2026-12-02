@@ -4,9 +4,10 @@
  * PATCH /me, PUT /me/password, DELETE /me, password reset (/auth/forgot-password,
  * /auth/reset-password).
  *
- * The account lives in a session cookie (HttpOnly, set by the backend), so nothing is stored
- * here. Every POST under /auth and /me needs a CSRF token in a header: it is asked for right
- * before the request, which also covers the "refresh after sign in / out" rule of the backend.
+ * The account lives in a session cookie (HttpOnly, set by the backend). Every changing request
+ * under /auth and /me needs a CSRF token in a header. The token is asked for once and kept in
+ * memory; it is dropped when the session changes (sign in, sign up, sign out, a new password,
+ * a deleted account) and when the backend refuses it (403 ACCESS_DENIED), then asked for again.
  * Room pages keep using the participant token (roomSession.ts); the two do not replace each other.
  */
 import { call } from './client.ts';
@@ -25,17 +26,58 @@ export const toUser = (data: UserDto): User => ({
   avatarUrl: toApiUrl(data.avatarUrl),
 });
 
+interface CsrfToken {
+  headerName: string;
+  token: string;
+}
+
+/** the CSRF token of the current session; null = ask the backend for it before the next change */
+let csrfToken: Promise<CsrfToken> | null = null;
+
+/** Forgets the CSRF token: the session changed, the old token is no good any more. */
+export function resetCsrfToken(): void {
+  csrfToken = null;
+}
+
+function getCsrfToken(): Promise<CsrfToken> {
+  // one request even when two changes start at the same moment
+  csrfToken ??= call<CsrfToken>('/auth/csrf').catch((error: unknown) => {
+    csrfToken = null;
+    throw error;
+  });
+  return csrfToken;
+}
+
 /**
- * A changing request (POST, PUT, PATCH, DELETE) to the account API with a fresh CSRF token.
- * `options.method` defaults to POST.
+ * A changing request (POST, PUT, PATCH, DELETE) to the account API with the CSRF token.
+ * `options.method` defaults to POST. A refused token (403 ACCESS_DENIED) is replaced and the
+ * request sent once more: the backend refused it before doing anything, so this is safe.
  */
 export async function accountPost<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const csrf = await call<{ headerName: string; token: string }>('/auth/csrf');
-  return call<T>(path, {
-    ...options,
-    method: options.method && options.method !== 'GET' ? options.method : 'POST',
-    headers: { ...options.headers, [csrf.headerName]: csrf.token },
-  });
+  const send = async () => {
+    const csrf = await getCsrfToken();
+    return call<T>(path, {
+      ...options,
+      method: options.method && options.method !== 'GET' ? options.method : 'POST',
+      headers: { ...options.headers, [csrf.headerName]: csrf.token },
+    });
+  };
+  try {
+    return await send();
+  } catch (error) {
+    if (!(error instanceof RoomApiError) || error.code !== 'ACCESS_DENIED') throw error;
+    resetCsrfToken();
+    return send();
+  }
+}
+
+/** Runs a request that changes the session and forgets the CSRF token afterwards. */
+async function changingSession<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } finally {
+    resetCsrfToken();
+  }
 }
 
 /**
@@ -49,9 +91,11 @@ export async function register(input: {
   name: string;
   password: string;
 }): Promise<User> {
-  const data = await accountPost<UserDto>('/auth/register', {
-    body: { email: input.email, displayName: input.name, password: input.password },
-  });
+  const data = await changingSession(
+    accountPost<UserDto>('/auth/register', {
+      body: { email: input.email, displayName: input.name, password: input.password },
+    }),
+  );
   return toUser(data);
 }
 
@@ -62,9 +106,11 @@ export async function register(input: {
  * @throws {RoomApiError} INVALID_CREDENTIALS (the same answer for a wrong name and a wrong password)
  */
 export async function signIn(input: { name: string; password: string }): Promise<User> {
-  const data = await accountPost<UserDto>('/auth/login', {
-    body: { displayName: input.name, password: input.password },
-  });
+  const data = await changingSession(
+    accountPost<UserDto>('/auth/login', {
+      body: { displayName: input.name, password: input.password },
+    }),
+  );
   return toUser(data);
 }
 
@@ -73,7 +119,7 @@ export async function signIn(input: { name: string; password: string }): Promise
  * POST /auth/logout (204)
  */
 export async function signOut(): Promise<void> {
-  await accountPost<null>('/auth/logout');
+  await changingSession(accountPost<null>('/auth/logout'));
 }
 
 /**
@@ -110,7 +156,7 @@ export async function changePassword(input: {
   currentPassword: string;
   newPassword: string;
 }): Promise<void> {
-  await accountPost<null>('/me/password', { method: 'PUT', body: input });
+  await changingSession(accountPost<null>('/me/password', { method: 'PUT', body: input }));
 }
 
 /**
@@ -121,7 +167,7 @@ export async function changePassword(input: {
  * @throws {RoomApiError} INVALID_CURRENT_PASSWORD
  */
 export async function deleteAccount(currentPassword: string): Promise<void> {
-  await accountPost<null>('/me', { method: 'DELETE', body: { currentPassword } });
+  await changingSession(accountPost<null>('/me', { method: 'DELETE', body: { currentPassword } }));
 }
 
 /**
@@ -142,8 +188,8 @@ export async function requestPasswordReset(email: string): Promise<void> {
  *
  * @throws {RoomApiError} RESET_TOKEN_INVALID
  */
-export async function checkResetToken(token: string): Promise<void> {
-  await call<null>(`/auth/reset-password/check?token=${encodeURIComponent(token)}`);
+export async function checkResetToken(token: string, signal?: AbortSignal): Promise<void> {
+  await call<null>(`/auth/reset-password/check?token=${encodeURIComponent(token)}`, { signal });
 }
 
 /**
@@ -154,7 +200,7 @@ export async function checkResetToken(token: string): Promise<void> {
  * @throws {RoomApiError} RESET_TOKEN_INVALID, PASSWORD_NOT_CHANGED, VALIDATION_ERROR
  */
 export async function resetPassword(input: { token: string; newPassword: string }): Promise<void> {
-  await accountPost<null>('/auth/reset-password', { body: input });
+  await changingSession(accountPost<null>('/auth/reset-password', { body: input }));
 }
 
 /**
@@ -163,9 +209,9 @@ export async function resetPassword(input: { token: string; newPassword: string 
  *
  * @throws {RoomApiError} only for network / server problems
  */
-export async function getCurrentUser(): Promise<User | null> {
+export async function getCurrentUser(signal?: AbortSignal): Promise<User | null> {
   try {
-    return toUser(await call<UserDto>('/me'));
+    return toUser(await call<UserDto>('/me', { signal }));
   } catch (error) {
     if (error instanceof RoomApiError && error.code === 'AUTHENTICATION_REQUIRED') return null;
     throw error;

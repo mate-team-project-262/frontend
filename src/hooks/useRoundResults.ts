@@ -18,7 +18,7 @@ const RETRY_CODES = ['RESULT_NOT_READY', 'NETWORK_ERROR'];
 export function useRoundResults(code: string): ResultsState {
   const query = useQuery({
     queryKey: queryKeys.results(code),
-    queryFn: () => getResults(code),
+    queryFn: ({ signal }) => getResults(code, signal),
     staleTime: Infinity,
     retry: (_failures, error) => RETRY_CODES.includes(errorCode(error) ?? ''),
     retryDelay: POLL_INTERVAL_MS,

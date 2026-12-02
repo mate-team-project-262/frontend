@@ -25,10 +25,11 @@ import type {
  *
  * @throws {RoomApiError}
  */
-export async function getProgress(code: string): Promise<GameProgress> {
+export async function getProgress(code: string, signal?: AbortSignal): Promise<GameProgress> {
   const session = requireSession(code);
   const data = await call<ProgressDto>(`/rooms/${encode(code)}/progress`, {
     token: session.token,
+    signal,
   });
   return {
     finished: data.finishedParticipants,
@@ -78,9 +79,12 @@ function toMovieCard(card: CardDto): MovieCard {
  *
  * @throws {RoomApiError} ROOM_NOT_VOTING (not started yet), INVALID_TOKEN ...
  */
-export async function getDeck(code: string): Promise<Deck> {
+export async function getDeck(code: string, signal?: AbortSignal): Promise<Deck> {
   const session = requireSession(code);
-  const data = await call<DeckDto>(`/rooms/${encode(code)}/deck`, { token: session.token });
+  const data = await call<DeckDto>(`/rooms/${encode(code)}/deck`, {
+    token: session.token,
+    signal,
+  });
   return {
     contentType: data.contentType,
     cards: data.cards.map(toMovieCard).sort((a, b) => a.position - b.position),
@@ -95,9 +99,12 @@ export async function getDeck(code: string): Promise<Deck> {
  *
  * @throws {RoomApiError} RESULT_NOT_READY while someone is still voting
  */
-export async function getResults(code: string): Promise<RoundResults> {
+export async function getResults(code: string, signal?: AbortSignal): Promise<RoundResults> {
   const session = requireSession(code);
-  const data = await call<ResultsDto>(`/rooms/${encode(code)}/results`, { token: session.token });
+  const data = await call<ResultsDto>(`/rooms/${encode(code)}/results`, {
+    token: session.token,
+    signal,
+  });
   const cards: ResultCard[] = data.cards.map((card) => ({
     ...toMovieCard(card),
     likes: card.likesCount ?? 0,

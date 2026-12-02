@@ -102,7 +102,7 @@ export default function ResetPasswordPage() {
   const { setUser } = useAccount();
   const check = useQuery({
     queryKey: ['reset-token', token],
-    queryFn: () => checkResetToken(token as string).then(() => true),
+    queryFn: ({ signal }) => checkResetToken(token as string, signal).then(() => true),
     enabled: Boolean(token),
   });
 

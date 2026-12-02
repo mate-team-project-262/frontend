@@ -33,7 +33,7 @@ export function useDeck(code: string) {
   // The deck does not change during a session: loaded once, votes are written into the cache.
   const query = useQuery({
     queryKey: queryKeys.deck(code),
-    queryFn: () => getDeck(code),
+    queryFn: ({ signal }) => getDeck(code, signal),
     staleTime: Infinity,
   });
   const { refetch } = query;

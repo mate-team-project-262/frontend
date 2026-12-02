@@ -108,6 +108,11 @@ export function toRoomApiError(error: unknown): unknown {
       { code: error.code, field: isNameError ? 'name' : null },
     );
   }
+  if (error.code === 'TIMEOUT') {
+    return new RoomApiError('The server is taking too long to answer. Please try again.', {
+      code: 'TIMEOUT',
+    });
+  }
   if (error.status === 0) {
     return new RoomApiError('Could not reach the server. Check your connection and try again.', {
       code: 'NETWORK_ERROR',

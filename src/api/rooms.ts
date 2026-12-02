@@ -102,12 +102,12 @@ export async function joinRoom(
  *
  * @throws {RoomApiError} code NO_SESSION, INVALID_TOKEN, WRONG_ROOM, ROOM_NOT_FOUND or a network error
  */
-export async function getRoom(code: string): Promise<Room> {
+export async function getRoom(code: string, signal?: AbortSignal): Promise<Room> {
   const session = getRoomSession(code);
   if (!session) throw new RoomApiError('You are not in this room yet.', { code: 'NO_SESSION' });
 
   try {
-    const data = await call<RoomDto>(`/rooms/${encode(code)}`, { token: session.token });
+    const data = await call<RoomDto>(`/rooms/${encode(code)}`, { token: session.token, signal });
     const room = toRoom(data, session);
     if (!room.participants.some((person) => person.isMe)) {
       throw new RoomApiError(SESSION_EXPIRED_MESSAGE, { code: 'INVALID_TOKEN' });
@@ -163,7 +163,11 @@ export async function startSession(code: string): Promise<{ status: RoomStatus }
  *
  * @param path  `avatarPath` of the participant, as the room gives it
  */
-export async function getRoomAvatar(code: string, path: string): Promise<Blob | null> {
+export async function getRoomAvatar(
+  code: string,
+  path: string,
+  signal?: AbortSignal,
+): Promise<Blob | null> {
   const session = getRoomSession(code);
-  return session ? apiImage(path, session.token) : null;
+  return session ? apiImage(path, session.token, signal) : null;
 }

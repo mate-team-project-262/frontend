@@ -9,7 +9,7 @@ import { type GameProgress, getProgress } from '../api/roomsApi.ts';
 export function useGameProgress(code: string, enabled: boolean): GameProgress | null {
   const { data } = useQuery({
     queryKey: queryKeys.progress(code),
-    queryFn: () => getProgress(code),
+    queryFn: ({ signal }) => getProgress(code, signal),
     enabled,
     refetchInterval: POLL_INTERVAL_MS,
   });

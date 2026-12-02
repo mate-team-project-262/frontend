@@ -6,7 +6,7 @@ import { getMovieIdentity, getSessionDetails, getSessionHistory } from '../api/r
 export function useSessionHistory(page = 0, size = 10) {
   return useQuery({
     queryKey: queryKeys.history(page, size),
-    queryFn: () => getSessionHistory(page, size),
+    queryFn: ({ signal }) => getSessionHistory(page, size, signal),
   });
 }
 
@@ -17,7 +17,7 @@ export function useSessionHistory(page = 0, size = 10) {
 export function useSessionList(size = 10) {
   return useInfiniteQuery({
     queryKey: queryKeys.historyList(size),
-    queryFn: ({ pageParam }) => getSessionHistory(pageParam, size),
+    queryFn: ({ pageParam, signal }) => getSessionHistory(pageParam, size, signal),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.page + 1 < last.totalPages ? last.page + 1 : undefined),
   });
@@ -27,12 +27,15 @@ export function useSessionList(size = 10) {
 export function useSessionDetails(sessionId: number | null) {
   return useQuery({
     queryKey: queryKeys.sessionDetails(sessionId ?? 0),
-    queryFn: () => getSessionDetails(sessionId as number),
+    queryFn: ({ signal }) => getSessionDetails(sessionId as number, signal),
     enabled: sessionId !== null,
   });
 }
 
 /** The account's taste statistics (GET /me/movie-identity). */
 export function useMovieIdentity() {
-  return useQuery({ queryKey: queryKeys.movieIdentity, queryFn: getMovieIdentity });
+  return useQuery({
+    queryKey: queryKeys.movieIdentity,
+    queryFn: ({ signal }) => getMovieIdentity(signal),
+  });
 }

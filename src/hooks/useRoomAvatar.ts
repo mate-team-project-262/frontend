@@ -16,7 +16,7 @@ const KEEP_MS = 60 * 60 * 1000;
 export function useRoomAvatar(code: string, path: string | null): string | null {
   const { data: blob } = useQuery({
     queryKey: queryKeys.roomAvatar(code, path ?? ''),
-    queryFn: () => getRoomAvatar(code, path!),
+    queryFn: ({ signal }) => getRoomAvatar(code, path!, signal),
     enabled: Boolean(path),
     staleTime: KEEP_MS,
     gcTime: KEEP_MS,

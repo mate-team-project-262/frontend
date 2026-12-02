@@ -54,8 +54,12 @@ export const toSessionSummary = (session: SessionSummaryDto): SessionSummary => 
  * @param size 1-50
  * @throws {RoomApiError} AUTHENTICATION_REQUIRED for a guest
  */
-export async function getSessionHistory(page = 0, size = 10): Promise<SessionHistoryPage> {
-  const data = await call<HistoryPageDto>(`/me/history?page=${page}&size=${size}`);
+export async function getSessionHistory(
+  page = 0,
+  size = 10,
+  signal?: AbortSignal,
+): Promise<SessionHistoryPage> {
+  const data = await call<HistoryPageDto>(`/me/history?page=${page}&size=${size}`, { signal });
   return {
     items: data.items.map(toSessionSummary),
     page: data.page,
@@ -71,8 +75,11 @@ export async function getSessionHistory(page = 0, size = 10): Promise<SessionHis
  *
  * @throws {RoomApiError} HISTORY_NOT_FOUND when the account did not play in this session
  */
-export async function getSessionDetails(sessionId: number): Promise<SessionDetails> {
-  const data = await call<SessionDetailsDto>(`/me/history/${sessionId}`);
+export async function getSessionDetails(
+  sessionId: number,
+  signal?: AbortSignal,
+): Promise<SessionDetails> {
+  const data = await call<SessionDetailsDto>(`/me/history/${sessionId}`, { signal });
   return {
     session: toSessionSummary(data.session),
     participants: (data.participants ?? []).map((person) => ({
@@ -110,8 +117,8 @@ const toGenreShare = (genre: {
  *
  * @throws {RoomApiError} AUTHENTICATION_REQUIRED for a guest
  */
-export async function getMovieIdentity(): Promise<MovieIdentity> {
-  const data = await call<MovieIdentityDto>('/me/movie-identity');
+export async function getMovieIdentity(signal?: AbortSignal): Promise<MovieIdentity> {
+  const data = await call<MovieIdentityDto>('/me/movie-identity', { signal });
   return {
     sessionsCount: data.sessionsCount,
     ratedCount: data.ratedCount,

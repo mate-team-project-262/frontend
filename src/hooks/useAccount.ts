@@ -17,7 +17,7 @@ export function useAccount() {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.me,
-    queryFn: getCurrentUser,
+    queryFn: ({ signal }) => getCurrentUser(signal),
     staleTime: 5 * 60 * 1000,
     gcTime: Infinity, // one answer for the whole visit, shared by every page
   });

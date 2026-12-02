@@ -45,3 +45,41 @@ describe('apiRequest', () => {
     await expect(apiRequest('/rooms/X/leave', { method: 'POST' })).resolves.toBeNull();
   });
 });
+
+describe('apiRequest timeout and cancelling', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('gives up a request with no answer after 10 seconds', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_url, options) =>
+        new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('timed out', 'TimeoutError')),
+          );
+        }),
+    );
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), 0);
+      return controller.signal;
+    });
+
+    await expect(apiRequest('/rooms/ABC')).rejects.toMatchObject({ status: 0, code: 'TIMEOUT' });
+    expect(timeout).toHaveBeenCalledWith(10_000);
+  });
+
+  it('lets a cancelled request end as a cancellation, not as a network error', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_url, options) =>
+        new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    const controller = new AbortController();
+    const request = apiRequest('/rooms/ABC', { signal: controller.signal });
+    controller.abort();
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});

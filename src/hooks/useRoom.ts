@@ -24,7 +24,7 @@ function getStatus(room: Room | undefined, error: unknown): RoomLoadStatus {
 export function useRoom(code: string) {
   const query = useQuery({
     queryKey: queryKeys.room(code),
-    queryFn: () => getRoom(code),
+    queryFn: ({ signal }) => getRoom(code, signal),
     refetchInterval: ({ state }) => (isSessionError(state.error) ? false : POLL_INTERVAL_MS),
   });
 

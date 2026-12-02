@@ -164,3 +164,37 @@ describe('toApiUrl', () => {
     expect(toApiUrl(undefined)).toBeNull();
   });
 });
+
+describe('CSRF token', () => {
+  const csrfCalls = (fetchMock: ReturnType<typeof mockBackend>) =>
+    requests(fetchMock).filter((request) => request.url.endsWith('/auth/csrf')).length;
+
+  it('is asked for once and reused for the next changes', async () => {
+    const fetchMock = mockBackend({ ...csrf, 'PATCH /me': anna });
+    await updateAccount({ name: 'Anna' });
+    await updateAccount({ name: 'Anna' });
+    expect(csrfCalls(fetchMock)).toBe(1);
+  });
+
+  it('is asked for again after signing in (the session changed)', async () => {
+    const fetchMock = mockBackend({ ...csrf, 'POST /auth/login': anna, 'PATCH /me': anna });
+    await updateAccount({ name: 'Anna' });
+    await signIn({ name: 'Anna', password: 'secret12' });
+    await updateAccount({ name: 'Anna' });
+    expect(csrfCalls(fetchMock)).toBe(2);
+  });
+
+  it('is replaced and the change sent once more when the backend refuses it', async () => {
+    let attempt = 0;
+    const fetchMock = mockBackend({
+      ...csrf,
+      'PATCH /me': () =>
+        ++attempt === 1
+          ? { status: 403, body: { code: 'ACCESS_DENIED', message: 'Invalid CSRF token' } }
+          : anna,
+    });
+    await expect(updateAccount({ name: 'Anna' })).resolves.toMatchObject({ name: 'Anna' });
+    expect(csrfCalls(fetchMock)).toBe(2);
+    expect(attempt).toBe(2);
+  });
+});
