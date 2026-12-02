@@ -5,6 +5,7 @@ import { initAnalytics, resetAnalytics } from '../../analytics/analytics.ts';
 import type { CardDto } from '../../api/types.ts';
 import { backendCard, mockBackend, signIn, testRoom } from '../../test/fixtures.ts';
 import { renderWithQuery } from '../../test/render.tsx';
+import { RoomLiveProvider } from '../../components/RoomLive/RoomLiveProvider.tsx';
 import SwipePage from './SwipePage.tsx';
 
 function setup(cards: CardDto[]) {
@@ -25,6 +26,20 @@ function setup(cards: CardDto[]) {
         participantFinished: votes.length === cards.length,
       };
     },
+    // wrapped: the room's own "status" would be read as the HTTP status
+    'GET /rooms/ABC123': {
+      status: 200,
+      body: {
+        code: 'ABC123',
+        status: 'VOTING',
+        maxParticipants: 5,
+        preferences: { contentType: 'MOVIES', genreIds: [] },
+        participants: [
+          { id: 1, displayName: 'Anna', host: true },
+          { id: 2, displayName: 'Egor', host: false },
+        ],
+      },
+    },
     'GET /rooms/ABC123/progress': {
       finishedParticipants: 1,
       totalParticipants: 2,
@@ -38,7 +53,9 @@ function setup(cards: CardDto[]) {
   });
   renderWithQuery(
     <MemoryRouter>
-      <SwipePage code="ABC123" room={testRoom()} />
+      <RoomLiveProvider code="ABC123">
+        <SwipePage code="ABC123" room={testRoom()} />
+      </RoomLiveProvider>
     </MemoryRouter>,
   );
   return { votes, fetchMock };

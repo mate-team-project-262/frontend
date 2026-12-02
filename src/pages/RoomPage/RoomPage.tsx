@@ -1,8 +1,9 @@
 import { Navigate, useParams } from 'react-router';
 import BrandHeader from '../../components/BrandHeader/BrandHeader.tsx';
+import { RoomLiveProvider } from '../../components/RoomLive/RoomLiveProvider.tsx';
+import { useRoomLive } from '../../components/RoomLive/useRoomLive.ts';
 import { useLinkRoomToAccount } from '../../hooks/useLinkRoomToAccount.ts';
 import { usePageMeta } from '../../hooks/usePageMeta.ts';
-import { useRoom } from '../../hooks/useRoom.ts';
 import { invitePath } from '../../routes.ts';
 import '../../styles/cinema.css';
 import '../../styles/landing.css';
@@ -39,10 +40,19 @@ function RoomMessage({ status }: { status: keyof typeof STATUS_MESSAGES }) {
  *  - the host                 -> room lobby (share the link, see who joined, start the session)
  *  - a guest                  -> waiting room ("You're all set")
  * A signed-in person's place in the room is tied to their account here (useLinkRoomToAccount).
+ * The room's live data comes from RoomLiveProvider (one place for how it is kept up to date).
  */
 export default function RoomPage() {
   const { code = '' } = useParams();
-  const { status, room, refresh } = useRoom(code);
+  return (
+    <RoomLiveProvider code={code}>
+      <RoomScreen code={code} />
+    </RoomLiveProvider>
+  );
+}
+
+function RoomScreen({ code }: { code: string }) {
+  const { status, room, refresh } = useRoomLive();
   usePageMeta(); // rooms are private: not for search engines
   useLinkRoomToAccount(status === 'ready' && room ? code : null);
 

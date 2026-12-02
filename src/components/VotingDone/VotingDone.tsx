@@ -1,4 +1,4 @@
-import { useGameProgress } from '../../hooks/useGameProgress.ts';
+import { useRoomLive } from '../RoomLive/useRoomLive.ts';
 import RoomParticipant from '../RoomParticipant/RoomParticipant.tsx';
 import BrandSpinner from '../BrandSpinner/BrandSpinner.tsx';
 import './VotingDone.css';
@@ -12,11 +12,11 @@ function waitingFor(people: { name: string }[]) {
 }
 
 /**
- * 07 - "You're done!" after the 20th vote: who has finished (polled every 3 seconds). When everybody
+ * 07 - "You're done!" after the 20th vote: who has finished (live, from RoomLiveProvider). When everybody
  * is done it turns into "Getting results ready".
  */
 export default function VotingDone({ code }: { code: string }) {
-  const progress = useGameProgress(code, true);
+  const { progress } = useRoomLive({ withProgress: true });
   const allDone = Boolean(progress?.allFinished);
   const stillSwiping = progress?.participants.filter((person) => !person.finished) ?? [];
 

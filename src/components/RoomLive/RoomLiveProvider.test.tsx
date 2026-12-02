@@ -1,16 +1,32 @@
-import { act, waitFor } from '@testing-library/react';
-import { RoomApiError } from '../api/errors.ts';
-import * as roomsApi from '../api/roomsApi.ts';
-import type { Room } from '../api/roomsApi.ts';
-import { renderHookWithQuery } from '../test/render.tsx';
-import { useRoom } from './useRoom.ts';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { RoomApiError } from '../../api/errors.ts';
+import { createQueryClient } from '../../api/queryClient.ts';
+import * as roomsApi from '../../api/roomsApi.ts';
+import type { Room } from '../../api/roomsApi.ts';
+import { RoomLiveProvider } from './RoomLiveProvider.tsx';
+import { useRoomLive } from './useRoomLive.ts';
 
-vi.mock('../api/roomsApi.ts', async (importOriginal) => ({
+vi.mock('../../api/roomsApi.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof roomsApi>()),
   getRoom: vi.fn(),
+  getProgress: vi.fn(),
 }));
 
 const getRoom = vi.mocked(roomsApi.getRoom);
+const getProgress = vi.mocked(roomsApi.getProgress);
+
+/** useRoomLive() inside a RoomLiveProvider, as on the room page */
+function renderLive(options?: { withProgress?: boolean }) {
+  const client = createQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <RoomLiveProvider code="ABC123">{children}</RoomLiveProvider>
+    </QueryClientProvider>
+  );
+  return renderHook(() => useRoomLive(options), { wrapper });
+}
 
 const room: Room = {
   code: 'ABC123',
@@ -20,12 +36,12 @@ const room: Room = {
   maxParticipants: 5,
 };
 
-describe('useRoom', () => {
+describe('useRoomLive', () => {
   afterEach(() => vi.useRealTimers());
 
   it('loads the room', async () => {
     getRoom.mockResolvedValue(room);
-    const { result } = renderHookWithQuery(() => useRoom('ABC123'));
+    const { result } = renderLive();
     expect(result.current.status).toBe('loading');
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.room).toEqual(room);
@@ -38,14 +54,14 @@ describe('useRoom', () => {
     ['NETWORK_ERROR', 'error'],
   ])('%s -> %s', async (code, status) => {
     getRoom.mockRejectedValue(new RoomApiError('x', { code }));
-    const { result } = renderHookWithQuery(() => useRoom('ABC123'));
+    const { result } = renderLive();
     await waitFor(() => expect(result.current.status).toBe(status));
   });
 
   it('asks again every 3 seconds and applies the update', async () => {
     vi.useFakeTimers();
     getRoom.mockResolvedValueOnce(room).mockResolvedValue({ ...room, status: 'VOTING' });
-    const { result } = renderHookWithQuery(() => useRoom('ABC123'));
+    const { result } = renderLive();
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(result.current.room?.status).toBe('LOBBY');
 
@@ -59,7 +75,7 @@ describe('useRoom', () => {
     getRoom
       .mockResolvedValueOnce(room)
       .mockRejectedValue(new RoomApiError('x', { code: 'NETWORK_ERROR' }));
-    const { result } = renderHookWithQuery(() => useRoom('ABC123'));
+    const { result } = renderLive();
     await act(() => vi.advanceTimersByTimeAsync(0));
     await act(() => vi.advanceTimersByTimeAsync(3500));
     expect(getRoom).toHaveBeenCalledTimes(2);
@@ -69,7 +85,7 @@ describe('useRoom', () => {
   it('stops asking when the pass is no longer valid', async () => {
     vi.useFakeTimers();
     getRoom.mockRejectedValue(new RoomApiError('x', { code: 'INVALID_TOKEN' }));
-    const { result } = renderHookWithQuery(() => useRoom('ABC123'));
+    const { result } = renderLive();
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(result.current.status).toBe('unauthorized');
 
@@ -79,9 +95,32 @@ describe('useRoom', () => {
 
   it('refresh() asks right away', async () => {
     getRoom.mockResolvedValueOnce(room).mockResolvedValue({ ...room, status: 'VOTING' });
-    const { result } = renderHookWithQuery(() => useRoom('ABC123'));
+    const { result } = renderLive();
     await waitFor(() => expect(result.current.status).toBe('ready'));
     await act(() => result.current.refresh());
     await waitFor(() => expect(result.current.room?.status).toBe('VOTING'));
+  });
+
+  it('asks for the voting progress only while a screen shows it', async () => {
+    vi.useFakeTimers();
+    getRoom.mockResolvedValue({ ...room, status: 'VOTING' });
+    getProgress.mockResolvedValue({ finished: 1, total: 2, allFinished: false, participants: [] });
+
+    const swiping = renderLive();
+    await act(() => vi.advanceTimersByTimeAsync(3500));
+    expect(getProgress).not.toHaveBeenCalled();
+    expect(swiping.result.current.progress).toBeNull();
+    swiping.unmount();
+
+    const done = renderLive({ withProgress: true });
+    await act(() => vi.advanceTimersByTimeAsync(10)); // the room first, then the progress
+    expect(done.result.current.progress).toMatchObject({ finished: 1, total: 2 });
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(getProgress).toHaveBeenCalledTimes(2);
+  });
+
+  it('cannot be used outside the room page', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => renderHook(() => useRoomLive())).toThrow(/RoomLiveProvider/);
   });
 });
