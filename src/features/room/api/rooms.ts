@@ -147,6 +147,9 @@ export async function leaveRoom(code: string): Promise<{ ok: true }> {
   return { ok: true };
 }
 
+/** Starting waits for the movie list from TMDB, so it gets more time than other calls. */
+export const START_TIMEOUT_MS = 60_000;
+
 /**
  * Starts the swiping session for everyone in the room (host only, 2+ people). The backend picks
  * the 20 movies (this can take several seconds) and moves the room to VOTING.
@@ -159,6 +162,8 @@ export async function startSession(code: string): Promise<{ status: RoomStatus }
   const data = await call<{ status: RoomStatus }>(`/rooms/${encode(code)}/start`, {
     method: 'POST',
     token: session.token,
+    // the backend asks TMDB for the movies before it answers: much slower than other calls
+    timeoutMs: START_TIMEOUT_MS,
   });
   return { status: data.status };
 }

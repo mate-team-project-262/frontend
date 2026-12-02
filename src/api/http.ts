@@ -15,10 +15,13 @@ export const REQUEST_TIMEOUT_MS = 10_000;
  * page that wanted it goes away). AbortSignal.any / .timeout are missing only in old browsers:
  * there the request simply has no timeout, as before.
  */
-function requestSignal(signal?: AbortSignal): AbortSignal | undefined {
+function requestSignal(
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): AbortSignal | undefined {
   if (typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function')
     return signal;
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(timeoutMs);
   if (!signal) return timeout;
   return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal;
 }
@@ -65,6 +68,8 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** cancels the request (TanStack Query passes one to every query) */
   signal?: AbortSignal;
+  /** for the few calls that are slow by nature (starting a room, a photo upload); default 10 s */
+  timeoutMs?: number;
 }
 
 /**
@@ -79,7 +84,14 @@ function toSeconds(header: string | null): number | null {
 
 export async function apiRequest<T = unknown>(
   path: string,
-  { method = 'GET', body, token, headers: extraHeaders, signal }: RequestOptions = {},
+  {
+    method = 'GET',
+    body,
+    token,
+    headers: extraHeaders,
+    signal,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  }: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = { ...extraHeaders };
   // a file upload: the browser sets "multipart/form-data" with its boundary itself
@@ -93,7 +105,7 @@ export async function apiRequest<T = unknown>(
       method,
       headers,
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
-      signal: requestSignal(signal),
+      signal: requestSignal(signal, timeoutMs),
     });
   } catch (error) {
     // the page that wanted the answer is gone: let TanStack Query see a cancellation
@@ -129,7 +141,7 @@ export async function apiImage(
   try {
     const response = await fetch(`${BASE_URL}${path}`, {
       headers: { 'X-Participant-Token': token },
-      signal: requestSignal(signal),
+      signal: requestSignal(signal, REQUEST_TIMEOUT_MS),
     });
     return response.ok ? await response.blob() : null;
   } catch {
