@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import App from './App.tsx';
-import { resetLinkedRooms } from './hooks/useLinkRoomToAccount.ts';
+import { resetLinkedRooms } from './features/account/hooks/useLinkRoomToAccount.ts';
 import { mockBackend } from './test/fixtures.ts';
 import { renderWithQuery } from './test/render.tsx';
 

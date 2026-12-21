@@ -78,12 +78,36 @@ export function initAnalytics({ enabled = isAnalyticsAllowed() } = {}): void {
   script.src = `https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`;
   document.head.appendChild(script);
 
+  // Google Consent Mode v2: the visitor allowed analytics (consent.ts); there are no ads here
+  gtag('consent', 'default', {
+    analytics_storage: 'granted',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+  });
   gtag('js', new Date());
   gtag('config', MEASUREMENT_ID, {
     send_page_view: false, // page views are sent by hand, without room codes (App.tsx)
     ...(isDebug ? { debug_mode: true } : {}),
   });
   gtag('set', 'user_properties', { user_type: 'guest' });
+}
+
+/**
+ * "Decline" after "Allow" (the setting on My account): no more events, analytics storage is
+ * switched off and the Google Analytics cookies of this site are removed.
+ */
+export function stopAnalytics(): void {
+  if (!isActive) return;
+  gtag('consent', 'update', { analytics_storage: 'denied' });
+  isActive = false;
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    if (name === '_ga' || name.startsWith('_ga_')) {
+      document.cookie = `${name}=; Max-Age=0; path=/; domain=${window.location.hostname}`;
+      document.cookie = `${name}=; Max-Age=0; path=/`;
+    }
+  }
 }
 
 /** Sends one event of the tracking plan. Safe to call anywhere: a no-op until GA is loaded. */

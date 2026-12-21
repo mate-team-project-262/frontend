@@ -47,8 +47,10 @@ the app which person in the list is "me".
 
 Signing up is optional. An account is a session cookie set by the backend (HttpOnly, 24 hours of
 inactivity), so the frontend stores nothing: after a reload `useAccount()` asks `GET /me` who is
-signed in (401 = guest). Every POST under `/auth` and `/me` carries a CSRF token that
-`accountPost()` requests right before the call (`GET /auth/csrf`).
+signed in (401 = guest). Every change under `/auth` and `/me` carries a CSRF token: `accountPost()`
+asks for it once (`GET /auth/csrf`) and keeps it in memory until the session changes (sign in, sign
+up, sign out, a new password, a deleted account). A refused token (403 `ACCESS_DENIED`) is replaced
+and the request sent once more.
 
 Sign-in is by the unique account name and password (`POST /auth/login`); registration takes name,
 email and password (`POST /auth/register`). The forms use the same rules as the backend, and its
@@ -63,9 +65,9 @@ history. Linking is silent and never blocks the game.
 Signed-in pages live under `/home` (dashboard, `/home/sessions`, `/home/sessions/:sessionId`, `/home/movie-identity`) inside
 `AccountLayout` and are wrapped in `RequireAccount`; `/` redirects a signed-in person to `/home`.
 Their data comes from `GET /me/history`, `GET /me/history/{sessionId}` and `GET /me/movie-identity`
-(`api/account.ts`). The Sessions page loads ten sessions at a time (`useSessionList`, "Show more").
+(`features/history/api/history.ts`). The Sessions page loads ten sessions at a time (`useSessionList`, "Show more").
 
-"My account" (`/account`, `pages/MyAccountPage`) changes the name and the email (`PATCH /me`; the
+"My account" (`/account`, `features/account/pages/MyAccountPage`) changes the name and the email (`PATCH /me`; the
 email needs the current password), the password (`PUT /me/password`) and deletes the account
 (`DELETE /me`). The dialogs are `FormModal`. A password change and a deletion end the session on
 the backend: after a password change Sign In opens with `state.signedOut` and forgets the user
@@ -80,20 +82,22 @@ checks it first (`GET /auth/reset-password/check`), then sets the password
 ## Server data: TanStack Query, live updates by polling
 
 Everything that comes from the backend is read through TanStack Query (`@tanstack/react-query`); the
-hooks in `hooks/` wrap `useQuery` / `useMutation` and the pages never deal with loading state by hand.
-Settings and query keys live in `api/queryClient.ts`.
+hooks wrap `useQuery` / `useMutation` and the pages never deal with loading state by hand.
+Settings and query keys live in `api/queryClient.ts`. Every request has a 10 s timeout
+(`api/http.ts`) and gets TanStack Query's `signal`, so leaving a page cancels what it was loading.
 
-| Hook              | Resource                     | How it stays fresh                                                       |
-| ----------------- | ---------------------------- | ------------------------------------------------------------------------ |
-| `useRoom`         | `GET /rooms/{code}`          | `refetchInterval` 3 s; stops for good on an expired pass / deleted room  |
-| `useGameProgress` | `GET /rooms/{code}/progress` | `refetchInterval` 3 s while the "You're done!" screen is open            |
-| `useRoundResults` | `GET /rooms/{code}/results`  | loaded once; `retry` every 3 s while the backend says `RESULT_NOT_READY` |
-| `useDeck`         | `GET /rooms/{code}/deck`     | loaded once; each saved vote (`useMutation`) is written into the cache   |
+| Hook                                  | Resource                     | How it stays fresh                                                       |
+| ------------------------------------- | ---------------------------- | ------------------------------------------------------------------------ |
+| `useRoomLive`                         | `GET /rooms/{code}`          | `refetchInterval` 3 s; stops for good on an expired pass / deleted room  |
+| `useRoomLive({ withProgress: true })` | `GET /rooms/{code}/progress` | `refetchInterval` 3 s while a screen shows it ("You're done!")           |
+| `useRoundResults`                     | `GET /rooms/{code}/results`  | loaded once; `retry` every 3 s while the backend says `RESULT_NOT_READY` |
+| `useDeck`                             | `GET /rooms/{code}/deck`     | loaded once; each saved vote (`useMutation`) is written into the cache   |
 
 The backend has no WebSocket, so "live" means polling every 3 seconds (the interval the backend asks
 for). A failed poll keeps the last known data. Trade-off: up to 3 seconds of delay and extra requests;
-a WebSocket / SSE endpoint on the backend would remove both and only `useRoom` / `useGameProgress`
-would change.
+a WebSocket / SSE endpoint on the backend would remove both. The room and the progress are kept by
+one `RoomLiveProvider` (`features/room/components/RoomLive`, mounted by `RoomPage`); the screens read
+them only with `useRoomLive()`, so moving to server events changes the provider alone.
 
 Choices worth knowing:
 
@@ -103,19 +107,25 @@ Choices worth knowing:
 
 ## Code layout
 
-- `api/` — the only place that knows backend field names; returns frontend shapes (`Room`, `MovieCard`,
-  `RoundResults`) and `RoomApiError` with user-safe messages.
-- `hooks/` — page logic: `useRoom`, `useDeck` (voting), `useSwipeDrag`, `useGameProgress`,
+- `features/room`, `features/account`, `features/history` (and `features/landing`) — each holds its
+  own `pages/`, `components/`, `hooks/` and `api/`, so one feature is in one place.
+- The feature APIs (`features/*/api/`) are the only place that knows backend field names; they
+  return frontend shapes (`Room`, `MovieCard`, `RoundResults`) and `AppError` with user-safe
+  messages. `api/` holds what they share: `http.ts`, `client.ts`, `errors.ts`, `types.ts`.
+- Room logic: `RoomLiveProvider` / `useRoomLive`, `useDeck` (voting), `useSwipeDrag`,
   `useRoundResults`, `useRoulette` (fair random pick among tied winners), `useHostChange`.
-- `pages/` and `components/` — rendering; `Brand*` components implement the UI kit.
+- `components/` — shared UI; `Brand*` components implement the UI kit.
+- Pages behind an account are split into their own files (`lazy()` in `App.tsx`): a guest who came
+  by an invite link does not download the history, the profile or the sign-in forms.
 
 ## TypeScript
 
 The whole app is TypeScript in `strict` mode (`npm run typecheck`, also part of `npm run check`):
-logic in `.ts` (`api/`, `hooks/`, `utils/`, `config/`, `data/`), components and pages in `.tsx`.
+logic in `.ts` (APIs, hooks, `utils/`, `config/`, `data/`), components and pages in `.tsx`.
 
 - `api/types.ts` holds the shapes the pages use (`Room`, `MovieCard`, `RoundResults` ...) and,
-  separately, the backend JSON (`*Dto`). Only `api/rooms.ts` and `api/game.ts` touch the Dto types.
+  separately, the backend JSON (`*Dto`). Only the feature APIs (`features/*/api/`) touch the Dto
+  types.
 - Every component declares its props; wrappers of HTML elements extend the element's own props
   (`ComponentPropsWithoutRef<'button'>`), so `disabled`, `onClick`, `aria-*` are checked too.
 - No `any` in the app code (ESLint: `typescript-eslint` recommended rules).
@@ -140,6 +150,13 @@ Google Analytics 4, loaded by `src/analytics/analytics.ts` only on the real site
 development, tests or on localhost; `?ga_debug=1` turns on DebugView). Pages call
 `track(name, params)` with a typed list of events: `page_view`, `room_created`, `room_joined`,
 `friend_invited`, `movie_swiped`, `movie_matched`, `selection_completed`.
+
+Consent (GDPR): Google Analytics sets cookies, so it is loaded only after "Allow" in the cookie
+banner (`components/CookieBanner`, answer kept in `localStorage` by `analytics/consent.ts`). It
+starts with Google Consent Mode v2 (`analytics_storage` granted, every ad signal denied). The
+answer can be changed on My account ("Analytics cookies"); turning it off stops the events and
+removes the `_ga` cookies. The product events below set no cookies and carry no personal data, so
+they do not wait for the banner.
 
 Privacy rules built into the module: names are never sent, room codes are cut out of page
 addresses (`/room/:code`), and the once-per-room events are not repeated after a reload.

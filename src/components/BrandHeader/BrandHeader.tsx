@@ -1,10 +1,10 @@
 import { Link, useNavigate } from 'react-router';
 import logo from '../../assets/landing/w2w-logo.svg';
-import { useAccount } from '../../hooks/useAccount.ts';
+import { useAccount } from '../../features/account/hooks/useAccount.ts';
 import { useScrolled } from '../../hooks/useScrolled.ts';
 import { ROUTES } from '../../routes.ts';
 import { cx } from '../../utils/classNames.ts';
-import UserMenu from '../UserMenu/UserMenu.tsx';
+import UserMenu from '../../features/account/components/UserMenu/UserMenu.tsx';
 import './BrandHeader.css';
 
 function ArrowLeft() {

@@ -1,4 +1,4 @@
-import { toSlices } from '../components/GenreDonut/slices.ts';
+import { toSlices } from '../features/history/components/GenreDonut/slices.ts';
 import {
   countHiddenMovies,
   formatFriends,

@@ -1,0 +1,25 @@
+.page-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #0d0437;
+}
+
+.page-loading .brand-spinner {
+  opacity: 0;
+  animation: page-loading-show 0.2s ease 0.3s forwards;
+}
+
+@keyframes page-loading-show {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-loading .brand-spinner {
+    animation: none;
+    opacity: 1;
+  }
+}
