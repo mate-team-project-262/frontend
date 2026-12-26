@@ -15,7 +15,7 @@ function waitingFor(people: { name: string }[]) {
  * 07 - "You're done!" after the 20th vote: who has finished (live, from RoomLiveProvider). When everybody
  * is done it turns into "Getting results ready".
  */
-export default function VotingDone({ code }: { code: string }) {
+export default function VotingDone() {
   const { progress } = useRoomLive({ withProgress: true });
   const allDone = Boolean(progress?.allFinished);
   const stillSwiping = progress?.participants.filter((person) => !person.finished) ?? [];
@@ -58,7 +58,6 @@ export default function VotingDone({ code }: { code: string }) {
             {progress.participants.map((person, index) => (
               <RoomParticipant
                 key={person.id}
-                code={code}
                 person={person}
                 index={index}
                 status={person.finished ? 'done' : 'swiping'}

@@ -55,14 +55,14 @@ export default function WaitingRoomPage({ code, room }: { code: string; room: Ro
           <p className="waiting-room__auto">The movies will appear here automatically</p>
           <div className="waiting-room__status" role="status">
             <BrandSpinner />
-            Waiting for host
+            {room.deckBuildStatus === 'BUILDING' ? 'Picking 20 movies…' : 'Waiting for host'}
           </div>
 
           <div className="waiting-room__people">
             <h2 className="waiting-room__label">People in room ({room.participants.length})</h2>
             <ul className="waiting-room__list">
               {room.participants.map((person, index) => (
-                <RoomParticipant key={person.id} code={room.code} person={person} index={index} />
+                <RoomParticipant key={person.id} person={person} index={index} />
               ))}
             </ul>
           </div>

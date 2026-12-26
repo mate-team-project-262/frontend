@@ -13,7 +13,6 @@ import {
   requireSession,
 } from '../../../api/client.ts';
 import { AppError } from '../../../api/errors.ts';
-import { apiImage } from '../../../api/http.ts';
 import {
   type RoomSession,
   clearRoomSession,
@@ -35,6 +34,8 @@ function toRoom(data: RoomDto, session: RoomSession): Room {
   return {
     code: data.code,
     status: data.status,
+    // an older backend does not send it: then only the status says what happens
+    deckBuildStatus: data.deckBuildStatus ?? (data.status === 'LOBBY' ? 'IDLE' : 'READY'),
     maxParticipants: data.maxParticipants,
     preferences: {
       contentType: preferences?.contentType ?? 'MOVIES',
@@ -46,7 +47,7 @@ function toRoom(data: RoomDto, session: RoomSession): Room {
       name: person.displayName,
       isHost: person.host,
       isMe: person.id === session.participantId,
-      avatarPath: person.avatarUrl ?? null,
+      photoUrl: person.avatarUrl ?? null,
     })),
   };
 }
@@ -147,38 +148,27 @@ export async function leaveRoom(code: string): Promise<{ ok: true }> {
   return { ok: true };
 }
 
-/** Starting waits for the movie list from TMDB, so it gets more time than other calls. */
-export const START_TIMEOUT_MS = 60_000;
+/**
+ * The backend gives one start attempt 2 minutes (then the room says FAILED); the request waits a
+ * little longer, so it never gives up before the backend does.
+ */
+export const START_TIMEOUT_MS = 130_000;
 
 /**
  * Starts the swiping session for everyone in the room (host only, 2+ people). The backend picks
- * the 20 movies (this can take several seconds) and moves the room to VOTING.
+ * the 20 movies from its own catalogue and moves the room to VOTING; while it works the room
+ * says deckBuildStatus BUILDING to everybody.
  * POST /rooms/{code}/start
  *
- * @throws {AppError} NOT_ENOUGH_PARTICIPANTS, NOT_ENOUGH_TITLES, TMDB_UNAVAILABLE ...
+ * @throws {AppError} NOT_ENOUGH_PARTICIPANTS, NOT_ENOUGH_TITLES, START_FAILED ...
  */
 export async function startSession(code: string): Promise<{ status: RoomStatus }> {
   const session = requireSession(code);
   const data = await call<{ status: RoomStatus }>(`/rooms/${encode(code)}/start`, {
     method: 'POST',
     token: session.token,
-    // the backend asks TMDB for the movies before it answers: much slower than other calls
+    // picking the movies is much slower than other calls
     timeoutMs: START_TIMEOUT_MS,
   });
   return { status: data.status };
-}
-
-/**
- * A room participant's profile photo, or null (no photo any more, not in the room, offline).
- * GET /rooms/{code}/participants/{id}/avatar?v=... with X-Participant-Token
- *
- * @param path  `avatarPath` of the participant, as the room gives it
- */
-export async function getRoomAvatar(
-  code: string,
-  path: string,
-  signal?: AbortSignal,
-): Promise<Blob | null> {
-  const session = getRoomSession(code);
-  return session ? apiImage(path, session.token, signal) : null;
 }
