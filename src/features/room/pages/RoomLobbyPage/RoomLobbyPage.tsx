@@ -12,6 +12,7 @@ import RoomParticipant from '../../components/RoomParticipant/RoomParticipant.ts
 import BrandQrCode from '../../../../components/BrandQrCode/BrandQrCode.tsx';
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard.ts';
 import { ROUTES } from '../../../../routes.ts';
+import { type CreateRoomPrefill } from '../CreateRoomPage/prefill.ts';
 import { getInviteLink, getTelegramShareUrl } from '../../../../utils/roomLinks.ts';
 import '../../../../styles/cinema.css';
 import '../../../../styles/landing.css';
@@ -21,6 +22,10 @@ import './RoomLobbyPage.css';
 const MIN_PARTICIPANTS_TO_START = 2;
 
 const COPY_BUTTON_LABELS = { idle: 'Copy link', copied: 'Copied!', failed: 'Copy failed' };
+
+const START_ERROR = 'Could not start the session. Please try again.';
+/** the room says FAILED but this page has no answer of its own (e.g. after a reload) */
+const BUILD_FAILED = 'We couldn’t pick the movies. Please try again.';
 
 function TelegramIcon() {
   return (
@@ -48,12 +53,20 @@ export default function RoomLobbyPage({ code, room, onStarted }: Props) {
   const navigate = useNavigate();
   const { status: copyStatus, copy } = useCopyToClipboard();
   const [isStarting, setIsStarting] = useState(false);
-  const [startError, setStartError] = useState('');
+  const [startError, setStartError] = useState<AppError | null>(null);
 
   const inviteLink = getInviteLink(code);
   const participants = room.participants;
   const isFull = participants.length >= (room.maxParticipants ?? Infinity);
   const canStart = participants.length >= MIN_PARTICIPANTS_TO_START;
+  // the room says BUILDING to everybody while the movies are picked, also after a reload
+  const isBuilding = isStarting || room.deckBuildStatus === 'BUILDING';
+  const errorText = isBuilding
+    ? ''
+    : startError?.message || (room.deckBuildStatus === 'FAILED' ? BUILD_FAILED : '');
+  // a room's filters cannot be changed: the way out is a new room with the same ones to edit
+  const offerNewRoom = !isBuilding && startError?.code === 'NOT_ENOUGH_TITLES';
+  const me = participants.find((person) => person.isMe);
   const trackInvite = (method: 'link' | 'telegram') =>
     track('friend_invited', { invite_method: method, participant_count: participants.length });
 
@@ -71,19 +84,22 @@ export default function RoomLobbyPage({ code, room, onStarted }: Props) {
     logEvent('start_session_clicked', { source: 'lobby' }, { roomCode: code });
     logEvent('participant_count', { participant_count: participants.length }, { roomCode: code });
     setIsStarting(true);
-    setStartError('');
+    setStartError(null);
     try {
       await startSession(code);
-      await onStarted();
+      await onStarted(); // the room is VOTING now: RoomPage shows the swipe page
     } catch (error) {
-      setStartError(
-        error instanceof AppError
-          ? error.message
-          : 'Could not start the session. Please try again.',
-      );
+      setStartError(error instanceof AppError ? error : new AppError(START_ERROR));
+      // a lost answer does not mean a failed start: the room says what really happens
+      await onStarted();
       setIsStarting(false);
     }
   };
+
+  const createNewRoom = () =>
+    navigate(ROUTES.createRoom, {
+      state: { preferences: room.preferences, hostName: me?.name } satisfies CreateRoomPrefill,
+    });
 
   return (
     <div className="room-lobby-page cinema-page cinema-page--crowd landing">
@@ -147,23 +163,28 @@ export default function RoomLobbyPage({ code, room, onStarted }: Props) {
             <h2 className="room-lobby__label">People in room ({participants.length})</h2>
             <ul className="room-lobby__list">
               {participants.map((person, index) => (
-                <RoomParticipant key={person.id} code={code} person={person} index={index} />
+                <RoomParticipant key={person.id} person={person} index={index} />
               ))}
             </ul>
           </div>
 
           <BrandButton
             className="room-lobby__start"
-            disabled={!canStart || isStarting}
-            aria-busy={isStarting}
+            disabled={!canStart || isBuilding}
+            aria-busy={isBuilding}
             onClick={handleStartSession}
           >
-            {isStarting ? 'Picking 20 movies…' : 'Start session'}
+            {isBuilding ? 'Picking 20 movies…' : 'Start session'}
           </BrandButton>
-          {startError && (
+          {errorText && (
             <p className="room-lobby__error" role="alert">
-              {startError}
+              {errorText}
             </p>
+          )}
+          {offerNewRoom && (
+            <BrandButton variant="ghost" className="room-lobby__new-room" onClick={createNewRoom}>
+              Create new room
+            </BrandButton>
           )}
           <p className="room-lobby__hint">
             {isFull ? 'The room is full' : 'Start when everyone’s here'}

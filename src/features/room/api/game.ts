@@ -40,7 +40,7 @@ export async function getProgress(code: string, signal?: AbortSignal): Promise<G
       name: person.displayName,
       isHost: person.host,
       isMe: person.id === session.participantId,
-      avatarPath: person.avatarUrl ?? null,
+      photoUrl: person.avatarUrl ?? null,
       finished: person.finished,
     })),
   };
