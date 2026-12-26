@@ -28,7 +28,7 @@ src/
   features/     one folder per feature: its pages, components, hooks and API together
     room/         create / join a room, lobby, swipe, results
       api/          rooms.ts (create, join, read, leave, start), game.ts (deck, votes, progress,
-                    results)
+                    results), roomEvents.ts (the lobby's server-sent events)
       components/   RoomLive (RoomLiveProvider + useRoomLive: the room's live data, the one place
                     that knows how it is kept up to date), MovieCard, WinnerCard, VotingDone ...
       hooks/        useDeck, useRoundResults, useRoulette, useSwipeDrag, useRoomAvatar ...
@@ -89,7 +89,7 @@ docs/           architecture, Docker and deployment notes, screenshots
   CSRF token, kept until the session changes and renewed after a 403). Room pages still use the participant token; `useLinkRoomToAccount` in `RoomPage` ties it
   to the account so the session is saved to the history.
 - Room screens read the room only with `useRoomLive()` (inside `RoomLiveProvider`, mounted by
-  `RoomPage`). How the room stays up to date (polling every 3 s now, server events later) is
+  `RoomPage`). How the room stays up to date (lobby events, polling every 3 s as the fallback) is
   decided only in `RoomLiveProvider`.
 - Pages behind an account are loaded on demand (`lazy()` in `App.tsx`); keep the guest's way
   (landing, rooms) in the main bundle.

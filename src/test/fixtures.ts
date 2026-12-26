@@ -26,11 +26,12 @@ export const backendCard = (i: number, extra: Partial<CardDto> = {}): CardDto =>
 export const testRoom = (meId = 1, extra: Partial<Room> = {}): Room => ({
   code: 'ABC123',
   status: 'VOTING',
+  deckBuildStatus: 'READY',
   maxParticipants: 5,
   preferences: { contentType: 'MOVIES', genreIds: [], maxDurationMin: null },
   participants: [
-    { id: 1, name: 'Anna', isHost: true, isMe: meId === 1, avatarPath: null },
-    { id: 2, name: 'Egor', isHost: false, isMe: meId === 2, avatarPath: null },
+    { id: 1, name: 'Anna', isHost: true, isMe: meId === 1, photoUrl: null },
+    { id: 2, name: 'Egor', isHost: false, isMe: meId === 2, photoUrl: null },
   ],
   ...extra,
 });

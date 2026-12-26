@@ -44,8 +44,9 @@ const KNOWN_ERRORS: Record<string, [ErrorField, string]> = {
   NOT_ENOUGH_PARTICIPANTS: [null, 'Invite at least one friend to start the session.'],
   NOT_ENOUGH_TITLES: [
     null,
-    'We could not find 20 movies for these preferences. Try a new room with more genres or a longer duration.',
+    'There aren’t enough movies for these filters. Create a new room with broader filters.',
   ],
+  START_FAILED: [null, 'Picking the movies took too long. Please try again.'],
   DECK_SELECTION_LIMIT: [null, 'Picking the movies took too long. Please try again.'],
   TMDB_UNAVAILABLE: [null, 'The movie catalogue is not responding right now. Please try again.'],
   ROOM_ALREADY_STARTED: [null, 'The session has already started.'],

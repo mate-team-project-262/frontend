@@ -1,5 +1,5 @@
 import { type ChangeEvent, type FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { track } from '../../../../analytics/analytics.ts';
 import { logEvent } from '../../../../analytics/productEvents.ts';
 import { type ContentType } from '../../../../api/types.ts';
@@ -23,6 +23,7 @@ import { useAccount } from '../../../account/hooks/useAccount.ts';
 import { usePageMeta } from '../../../../hooks/usePageMeta.ts';
 import { roomPath } from '../../../../routes.ts';
 import { getNameFeedback, validateDisplayName } from '../../../../utils/validation.ts';
+import { readPrefill } from './prefill.ts';
 import '../../../../styles/cinema.css';
 import '../../../../styles/landing.css';
 import './CreateRoomPage.css';
@@ -64,10 +65,15 @@ function CheckIcon() {
  */
 export default function CreateRoomPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const account = useAccount();
   const user = account.user;
   usePageMeta(SEO.createRoom);
-  const [form, setForm] = useState(INITIAL_FORM);
+  // opened from a room that could not start: its filters, ready to change
+  const [form, setForm] = useState<Form>(() => ({
+    ...INITIAL_FORM,
+    ...readPrefill(location.state),
+  }));
   const [serverNameError, setServerNameError] = useState('');
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);

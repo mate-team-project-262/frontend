@@ -184,7 +184,7 @@ export default function SwipePage({ code, room }: { code: string; room: Room }) 
           </div>
         )}
 
-        {isDone && <VotingDone code={code} />}
+        {isDone && <VotingDone />}
 
         {card && (
           <div className={cx('swipe__stage', detailsOpen && 'swipe__stage--hidden')}>

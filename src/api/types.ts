@@ -26,10 +26,10 @@ export interface Participant {
   /** true for the person who is looking at the page */
   isMe: boolean;
   /**
-   * Their profile photo as a path under the API ("/rooms/ABC/participants/7/avatar?v=3"), null for
-   * guests and accounts without one. Load it with getRoomAvatar(): it needs the participant token.
+   * Their profile photo, ready for `<img src>` (a signed S3 link that works for about an hour;
+   * every room answer brings a fresh one), null for guests and accounts without one.
    */
-  avatarPath: string | null;
+  photoUrl: string | null;
 }
 
 export interface RoomPreferences {
@@ -38,9 +38,17 @@ export interface RoomPreferences {
   maxDurationMin: number | null;
 }
 
+/**
+ * How far "Start session" got while the room is still in LOBBY: IDLE (not started), BUILDING (the
+ * backend is picking the 20 movies, up to 2 minutes), FAILED (it did not work, the host may press
+ * Start again), READY (the deck exists: VOTING / FINISHED).
+ */
+export type DeckBuildStatus = 'IDLE' | 'BUILDING' | 'FAILED' | 'READY';
+
 export interface Room {
   code: string;
   status: RoomStatus;
+  deckBuildStatus: DeckBuildStatus;
   /** Everyone in the room, host included, ordered by id */
   participants: Participant[];
   preferences: RoomPreferences;
@@ -249,6 +257,7 @@ export interface UserDto {
 export interface RoomDto {
   code: string;
   status: RoomStatus;
+  deckBuildStatus?: DeckBuildStatus;
   maxParticipants: number;
   preferences?: {
     contentType: ContentType;

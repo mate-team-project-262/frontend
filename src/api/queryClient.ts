@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 
-/** The backend has no WebSocket, so live data is asked again every ~3 seconds (as it asks). */
+/** Live data without a stream (voting, or while the lobby stream reconnects) is asked again every 3 s. */
 export const POLL_INTERVAL_MS = 3000;
 
 /** One cache key per backend resource of a room. */
@@ -9,8 +9,6 @@ export const queryKeys = {
   deck: (code: string) => ['room', code, 'deck'] as const,
   progress: (code: string) => ['room', code, 'progress'] as const,
   results: (code: string) => ['room', code, 'results'] as const,
-  /** one participant's photo (the path carries its version, so a new photo is a new key) */
-  roomAvatar: (code: string, path: string) => ['room', code, 'avatar', path] as const,
   /** the signed-in account (or null for a guest) */
   me: ['me'] as const,
   /** the account's finished sessions, newest first */

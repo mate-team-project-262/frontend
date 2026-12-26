@@ -52,6 +52,8 @@ interface Props {
   status?: ParticipantStatus;
   /** their profile photo (ready for <img src>); without it the first letter is shown */
   photoUrl?: string | null;
+  /** the photo did not load (e.g. its link expired): the owner may bring a new link */
+  onPhotoError?: () => void;
 }
 
 /**
@@ -65,6 +67,7 @@ export default function BrandParticipant({
   isHost = false,
   status,
   photoUrl = null,
+  onPhotoError,
 }: Props) {
   const avatar = AVATARS[index % AVATARS.length];
   // a photo that does not load turns back into the letter
@@ -81,7 +84,10 @@ export default function BrandParticipant({
             className="brand-participant__photo"
             src={photo}
             alt=""
-            onError={() => setBrokenUrl(photo)}
+            onError={() => {
+              setBrokenUrl(photo);
+              onPhotoError?.();
+            }}
           />
         ) : (
           name.trim().charAt(0).toUpperCase()

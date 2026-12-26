@@ -35,7 +35,19 @@ stateDiagram-v2
 | `FINISHED` | Results with the roulette when there is a tie       | Results      |
 
 Leaving (`POST /rooms/{code}/leave`) passes the host role to the next person; a host who is alone
-deletes the room. Everybody else notices through polling and sees a toast.
+deletes the room. Everybody else notices it with the next room update and sees a toast.
+
+Start session: the backend picks 20 movies from its own catalogue (up to 2 minutes per attempt).
+Meanwhile the room stays `LOBBY` with `deckBuildStatus: BUILDING`, so the host (even after a
+reload) and the guests see "Picking 20 movies…". `FAILED` (or `START_FAILED` from the request)
+lets the host press Start again. `NOT_ENOUGH_TITLES`: a room's filters cannot be changed, so the
+host gets "Create new room", which opens the form with the same filters
+(`CreateRoomPage/prefill.ts`); the guests get the new link from the host.
+
+Profile photos (`avatarUrl` in the room, the history and `/me`) are signed S3 links for a plain
+`<img src>`, valid for about an hour. The backend signs them again in every answer, so
+`useSignedImageUrl` keeps the link it shows while the file is the same (no download on every room
+update) and, when a photo does not load, reads the data again once for a fresh link.
 
 ## Identity
 
@@ -79,7 +91,7 @@ Password reset: "Forgot password?" on Sign In -> `/forgot-password` (`POST /auth
 checks it first (`GET /auth/reset-password/check`), then sets the password
 (`POST /auth/reset-password`) and shows "Password updated" with "Sign In".
 
-## Server data: TanStack Query, live updates by polling
+## Server data: TanStack Query, live updates by events and polling
 
 Everything that comes from the backend is read through TanStack Query (`@tanstack/react-query`); the
 hooks wrap `useQuery` / `useMutation` and the pages never deal with loading state by hand.
@@ -88,16 +100,19 @@ Settings and query keys live in `api/queryClient.ts`. Every request has a 10 s t
 
 | Hook                                  | Resource                     | How it stays fresh                                                       |
 | ------------------------------------- | ---------------------------- | ------------------------------------------------------------------------ |
-| `useRoomLive`                         | `GET /rooms/{code}`          | `refetchInterval` 3 s; stops for good on an expired pass / deleted room  |
+| `useRoomLive`                         | `GET /rooms/{code}`          | lobby events; else `refetchInterval` 3 s; stops on an expired pass       |
 | `useRoomLive({ withProgress: true })` | `GET /rooms/{code}/progress` | `refetchInterval` 3 s while a screen shows it ("You're done!")           |
 | `useRoundResults`                     | `GET /rooms/{code}/results`  | loaded once; `retry` every 3 s while the backend says `RESULT_NOT_READY` |
 | `useDeck`                             | `GET /rooms/{code}/deck`     | loaded once; each saved vote (`useMutation`) is written into the cache   |
 
-The backend has no WebSocket, so "live" means polling every 3 seconds (the interval the backend asks
-for). A failed poll keeps the last known data. Trade-off: up to 3 seconds of delay and extra requests;
-a WebSocket / SSE endpoint on the backend would remove both. The room and the progress are kept by
-one `RoomLiveProvider` (`features/room/components/RoomLive`, mounted by `RoomPage`); the screens read
-them only with `useRoomLive()`, so moving to server events changes the provider alone.
+In the lobby the backend sends server-sent events (`GET /rooms/{code}/events`, read with `fetch`
+because `EventSource` cannot send the participant token): `ready` and `room.changed` carry no data,
+they only say "read the room again", so `GET /rooms/{code}` stays the source of truth. While the
+stream is healthy nothing is polled. Without it (the stream dropped and reconnects with 1 s, 2 s,
+4 s … 30 s pauses, a heartbeat was missed for 45 s, voting, `FEATURES.roomEvents` off) the room is
+polled every 3 seconds; a failed poll keeps the last known data. A refused pass (401/403/404)
+ends both. All of this lives in `RoomLiveProvider` + `useRoomStream`
+(`features/room/components/RoomLive`); the screens read the room only with `useRoomLive()`.
 
 Choices worth knowing:
 

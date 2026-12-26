@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { AppError } from '../../../../api/errors.ts';
 import { createQueryClient } from '../../../../api/queryClient.ts';
 import * as gameApi from '../../api/game.ts';
+import * as roomEvents from '../../api/roomEvents.ts';
 import * as roomsApi from '../../api/rooms.ts';
 import type { Room } from '../../../../api/types.ts';
 import { RoomLiveProvider } from './RoomLiveProvider.tsx';
@@ -18,7 +19,30 @@ vi.mock('../../api/game.ts', async (importOriginal) => ({
   getProgress: vi.fn(),
 }));
 
+vi.mock('../../api/roomEvents.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof roomEvents>()),
+  readRoomEvents: vi.fn(),
+}));
+
 const getRoom = vi.mocked(roomsApi.getRoom);
+const readRoomEvents = vi.mocked(roomEvents.readRoomEvents);
+
+/** A stream the test drives: `send` an event, `end` it. */
+function controllableStream() {
+  let send: (event: roomEvents.RoomEvent) => void = () => {};
+  let end: (how: roomEvents.StreamEnd) => void = () => {};
+  readRoomEvents.mockImplementation(
+    (_code, onEvent) =>
+      new Promise((resolve) => {
+        send = onEvent;
+        end = resolve;
+      }),
+  );
+  return {
+    send: (event: roomEvents.RoomEvent) => send(event),
+    end: (how: roomEvents.StreamEnd) => end(how),
+  };
+}
 const getProgress = vi.mocked(gameApi.getProgress);
 
 /** useRoomLive() inside a RoomLiveProvider, as on the room page */
@@ -35,12 +59,15 @@ function renderLive(options?: { withProgress?: boolean }) {
 const room: Room = {
   code: 'ABC123',
   status: 'LOBBY',
+  deckBuildStatus: 'IDLE',
   participants: [],
   preferences: { contentType: 'MOVIES', genreIds: [], maxDurationMin: null },
   maxParticipants: 5,
 };
 
 describe('useRoomLive', () => {
+  // by default the backend refuses the stream: the room is polled (the tests below)
+  beforeEach(() => readRoomEvents.mockResolvedValue('denied'));
   afterEach(() => vi.useRealTimers());
 
   it('loads the room', async () => {
@@ -126,5 +153,54 @@ describe('useRoomLive', () => {
   it('cannot be used outside the room page', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => renderHook(() => useRoomLive())).toThrow(/RoomLiveProvider/);
+  });
+});
+
+describe('useRoomLive with the lobby events', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('stops asking every 3 seconds while the stream is healthy and reads the room on a change', async () => {
+    vi.useFakeTimers();
+    const stream = controllableStream();
+    getRoom.mockResolvedValue(room);
+    renderLive();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(readRoomEvents).toHaveBeenCalledWith(
+      'ABC123',
+      expect.any(Function),
+      expect.any(AbortSignal),
+    );
+
+    await act(async () => stream.send('ready'));
+    const afterReady = getRoom.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(getRoom).toHaveBeenCalledTimes(afterReady); // nothing in between
+
+    await act(async () => stream.send('room.changed'));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(getRoom).toHaveBeenCalledTimes(afterReady + 1);
+  });
+
+  it('goes back to polling when the stream drops, and connects again', async () => {
+    vi.useFakeTimers();
+    const stream = controllableStream();
+    getRoom.mockResolvedValue(room);
+    renderLive();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(async () => stream.send('ready'));
+
+    await act(async () => stream.end('lost'));
+    const calls = getRoom.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(3500));
+    expect(getRoom.mock.calls.length).toBeGreaterThan(calls);
+    expect(readRoomEvents).toHaveBeenCalledTimes(2); // tried again after 1 s
+  });
+
+  it('does not open the stream during voting', async () => {
+    getRoom.mockResolvedValue({ ...room, status: 'VOTING', deckBuildStatus: 'READY' });
+    readRoomEvents.mockResolvedValue('denied');
+    const { result } = renderLive();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(readRoomEvents).not.toHaveBeenCalled();
   });
 });
