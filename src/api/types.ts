@@ -45,10 +45,17 @@ export interface RoomPreferences {
  */
 export type DeckBuildStatus = 'IDLE' | 'BUILDING' | 'FAILED' | 'READY';
 
+/**
+ * Why the last start attempt FAILED (null otherwise): not enough movies for the room's filters,
+ * the 2 minutes ran out, or something else went wrong. Cleared when the host starts again.
+ */
+export type DeckBuildError = 'NOT_ENOUGH_TITLES' | 'TIMEOUT' | 'START_FAILED';
+
 export interface Room {
   code: string;
   status: RoomStatus;
   deckBuildStatus: DeckBuildStatus;
+  deckBuildError: DeckBuildError | null;
   /** Everyone in the room, host included, ordered by id */
   participants: Participant[];
   preferences: RoomPreferences;
@@ -258,6 +265,7 @@ export interface RoomDto {
   code: string;
   status: RoomStatus;
   deckBuildStatus?: DeckBuildStatus;
+  deckBuildError?: DeckBuildError | null;
   maxParticipants: number;
   preferences?: {
     contentType: ContentType;

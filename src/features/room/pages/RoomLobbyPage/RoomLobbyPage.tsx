@@ -2,8 +2,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { track } from '../../../../analytics/analytics.ts';
 import { logEvent } from '../../../../analytics/productEvents.ts';
-import { type Room } from '../../../../api/types.ts';
-import { AppError } from '../../../../api/errors.ts';
+import { type DeckBuildError, type Room } from '../../../../api/types.ts';
+import {
+  AppError,
+  NOT_ENOUGH_TITLES_MESSAGE,
+  START_TOO_LONG_MESSAGE,
+} from '../../../../api/errors.ts';
 import { leaveRoom, startSession } from '../../api/rooms.ts';
 import BrandButton from '../../../../components/BrandButton/BrandButton.tsx';
 import BrandField from '../../../../components/BrandField/BrandField.tsx';
@@ -24,8 +28,24 @@ const MIN_PARTICIPANTS_TO_START = 2;
 const COPY_BUTTON_LABELS = { idle: 'Copy link', copied: 'Copied!', failed: 'Copy failed' };
 
 const START_ERROR = 'Could not start the session. Please try again.';
-/** the room says FAILED but this page has no answer of its own (e.g. after a reload) */
-const BUILD_FAILED = 'We couldn’t pick the movies. Please try again.';
+
+/**
+ * Why the room says FAILED, for when this page has no answer of its own (after a reload, or the
+ * answer was lost). Unknown or no reason -> START_FAILED.
+ */
+const BUILD_FAILED: Record<DeckBuildError, string> = {
+  NOT_ENOUGH_TITLES: NOT_ENOUGH_TITLES_MESSAGE,
+  TIMEOUT: START_TOO_LONG_MESSAGE,
+  START_FAILED: 'We couldn’t pick the movies. Please try again.',
+};
+
+/** The reason to show: this page's own answer first, else what the room says. */
+function startFailure(room: Room, startError: AppError | null) {
+  if (startError) return { code: startError.code, message: startError.message };
+  if (room.deckBuildStatus !== 'FAILED') return null;
+  const code = room.deckBuildError ?? 'START_FAILED';
+  return { code, message: BUILD_FAILED[code] ?? BUILD_FAILED.START_FAILED };
+}
 
 function TelegramIcon() {
   return (
@@ -61,11 +81,9 @@ export default function RoomLobbyPage({ code, room, onStarted }: Props) {
   const canStart = participants.length >= MIN_PARTICIPANTS_TO_START;
   // the room says BUILDING to everybody while the movies are picked, also after a reload
   const isBuilding = isStarting || room.deckBuildStatus === 'BUILDING';
-  const errorText = isBuilding
-    ? ''
-    : startError?.message || (room.deckBuildStatus === 'FAILED' ? BUILD_FAILED : '');
+  const failure = isBuilding ? null : startFailure(room, startError);
   // a room's filters cannot be changed: the way out is a new room with the same ones to edit
-  const offerNewRoom = !isBuilding && startError?.code === 'NOT_ENOUGH_TITLES';
+  const offerNewRoom = failure?.code === 'NOT_ENOUGH_TITLES';
   const me = participants.find((person) => person.isMe);
   const trackInvite = (method: 'link' | 'telegram') =>
     track('friend_invited', { invite_method: method, participant_count: participants.length });
@@ -176,9 +194,9 @@ export default function RoomLobbyPage({ code, room, onStarted }: Props) {
           >
             {isBuilding ? 'Picking 20 movies…' : 'Start session'}
           </BrandButton>
-          {errorText && (
+          {failure && (
             <p className="room-lobby__error" role="alert">
-              {errorText}
+              {failure.message}
             </p>
           )}
           {offerNewRoom && (

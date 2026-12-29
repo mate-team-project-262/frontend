@@ -36,6 +36,7 @@ function toRoom(data: RoomDto, session: RoomSession): Room {
     status: data.status,
     // an older backend does not send it: then only the status says what happens
     deckBuildStatus: data.deckBuildStatus ?? (data.status === 'LOBBY' ? 'IDLE' : 'READY'),
+    deckBuildError: data.deckBuildError ?? null,
     maxParticipants: data.maxParticipants,
     preferences: {
       contentType: preferences?.contentType ?? 'MOVIES',
