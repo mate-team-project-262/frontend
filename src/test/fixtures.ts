@@ -27,6 +27,7 @@ export const testRoom = (meId = 1, extra: Partial<Room> = {}): Room => ({
   code: 'ABC123',
   status: 'VOTING',
   deckBuildStatus: 'READY',
+  deckBuildError: null,
   maxParticipants: 5,
   preferences: { contentType: 'MOVIES', genreIds: [], maxDurationMin: null },
   participants: [

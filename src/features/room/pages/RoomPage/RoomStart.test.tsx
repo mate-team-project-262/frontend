@@ -1,19 +1,20 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import type { DeckBuildStatus } from '../../../../api/types.ts';
+import type { DeckBuildError, DeckBuildStatus } from '../../../../api/types.ts';
 import { mockBackend, signIn } from '../../../../test/fixtures.ts';
 import { renderWithQuery } from '../../../../test/render.tsx';
 import CreateRoomPage from '../CreateRoomPage/CreateRoomPage.tsx';
 import RoomPage from './RoomPage.tsx';
 
 /** GET /rooms/ABC123 of a lobby with Anna (host) and Egor, Action, up to 120 min */
-const lobby = (deckBuildStatus: DeckBuildStatus) => ({
+const lobby = (deckBuildStatus: DeckBuildStatus, deckBuildError: DeckBuildError | null = null) => ({
   status: 200, // mockBackend reads `status` as the HTTP status, the room's own is in the body
   body: {
     code: 'ABC123',
     status: 'LOBBY',
     deckBuildStatus,
+    deckBuildError,
     maxParticipants: 5,
     preferences: { contentType: 'MOVIES', genreIds: [28], maxDurationMinutes: 120 },
     participants: [
@@ -72,5 +73,29 @@ describe('starting the session', () => {
     );
     expect(screen.getByRole('button', { name: '120 min' })).toHaveAttribute('aria-pressed', 'true');
     expect(await screen.findByLabelText('Your name')).toHaveValue('Anna');
+  });
+
+  it.each([
+    ['TIMEOUT', 'Picking the movies took too long'],
+    ['START_FAILED', 'We couldn’t pick the movies'],
+    [null, 'We couldn’t pick the movies'],
+  ] as const)('after a reload the room says why (%s)', async (reason, text) => {
+    setup(1, { 'GET /rooms/ABC123': lobby('FAILED', reason) });
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(screen.queryByRole('button', { name: 'Create new room' })).not.toBeInTheDocument();
+  });
+
+  it('too few movies is remembered by the room: the way out is there after a reload', async () => {
+    setup(1, { 'GET /rooms/ABC123': lobby('FAILED', 'NOT_ENOUGH_TITLES') });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'There aren’t enough movies for these filters',
+    );
+    expect(screen.getByRole('button', { name: 'Create new room' })).toBeInTheDocument();
+  });
+
+  it('guests never see the reason', async () => {
+    setup(2, { 'GET /rooms/ABC123': lobby('FAILED', 'NOT_ENOUGH_TITLES') });
+    expect(await screen.findByText('Waiting for host')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

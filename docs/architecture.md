@@ -40,7 +40,9 @@ deletes the room. Everybody else notices it with the next room update and sees a
 Start session: the backend picks 20 movies from its own catalogue (up to 2 minutes per attempt).
 Meanwhile the room stays `LOBBY` with `deckBuildStatus: BUILDING`, so the host (even after a
 reload) and the guests see "Picking 20 movies…". `FAILED` (or `START_FAILED` from the request)
-lets the host press Start again. `NOT_ENOUGH_TITLES`: a room's filters cannot be changed, so the
+lets the host press Start again; the room keeps the reason (`deckBuildError`: `NOT_ENOUGH_TITLES`,
+`TIMEOUT`, `START_FAILED`), so the host sees the right message also after a reload. Guests never
+see it. `NOT_ENOUGH_TITLES`: a room's filters cannot be changed, so the
 host gets "Create new room", which opens the form with the same filters
 (`CreateRoomPage/prefill.ts`); the guests get the new link from the host.
 

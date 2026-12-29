@@ -33,6 +33,11 @@ export class AppError extends Error {
 
 const SESSION_EXPIRED = 'Your session has expired. Please join the room again.';
 /** what a profile photo must be (backend: JPG, PNG or WebP, at most 2 MB) */
+/** also shown by the lobby when the room itself says why the start failed */
+export const NOT_ENOUGH_TITLES_MESSAGE =
+  'There aren’t enough movies for these filters. Create a new room with broader filters.';
+export const START_TOO_LONG_MESSAGE = 'Picking the movies took too long. Please try again.';
+
 export const AVATAR_FILE_RULES = 'Choose a JPG, PNG or WebP image up to 2 MB.';
 
 // Backend error code -> [field, message for the user]
@@ -42,11 +47,8 @@ const KNOWN_ERRORS: Record<string, [ErrorField, string]> = {
   ROOM_NOT_JOINABLE: ['room', 'This session has already started, so joining is closed.'],
   ROOM_NOT_FOUND: ['room', 'We could not find this room. Check the link and try again.'],
   NOT_ENOUGH_PARTICIPANTS: [null, 'Invite at least one friend to start the session.'],
-  NOT_ENOUGH_TITLES: [
-    null,
-    'There aren’t enough movies for these filters. Create a new room with broader filters.',
-  ],
-  START_FAILED: [null, 'Picking the movies took too long. Please try again.'],
+  NOT_ENOUGH_TITLES: [null, NOT_ENOUGH_TITLES_MESSAGE],
+  START_FAILED: [null, START_TOO_LONG_MESSAGE],
   DECK_SELECTION_LIMIT: [null, 'Picking the movies took too long. Please try again.'],
   TMDB_UNAVAILABLE: [null, 'The movie catalogue is not responding right now. Please try again.'],
   ROOM_ALREADY_STARTED: [null, 'The session has already started.'],

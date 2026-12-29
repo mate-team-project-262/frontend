@@ -60,6 +60,7 @@ const room: Room = {
   code: 'ABC123',
   status: 'LOBBY',
   deckBuildStatus: 'IDLE',
+  deckBuildError: null,
   participants: [],
   preferences: { contentType: 'MOVIES', genreIds: [], maxDurationMin: null },
   maxParticipants: 5,
